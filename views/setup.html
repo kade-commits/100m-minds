@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Set up your profile · {{APP_NAME}}</title>
+  <link rel="icon" href="/brand/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0b0b0c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700&family=Geist:wght@400..700&family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/setup.css">
+</head>
+<body class="setup">
+  <header class="setup-header">
+    <a class="brand" href="/">
+      <img class="brand-mark" src="/brand/logo.png" alt="" width="34" height="34">
+      <span>{{APP_NAME}}</span>
+    </a>
+    <div class="steps mono" id="steps" aria-label="Step 2 of 2">
+      <span class="step done"><i></i>Account</span>
+      <span class="step-line"></span>
+      <span class="step current"><i></i>Profile</span>
+    </div>
+    <a class="back-link mono" id="back-link" href="/home" hidden>← Back</a>
+  </header>
+
+  <main class="setup-main">
+    <form class="setup-card" id="profile-form" novalidate>
+      <div class="setup-head">
+        <h1 id="setup-title">Set up your profile</h1>
+        <p id="setup-sub">This is how everyone in the club will see you.</p>
+      </div>
+
+      <!-- Profile picture -->
+      <fieldset class="block">
+        <legend>Profile picture</legend>
+        <div class="avatar-row">
+          <div class="avatar-preview">
+            <img id="avatar-preview" class="avatar" width="104" height="104" alt="Your profile picture" src="/avatars/avatar-01.svg">
+            <span class="avatar-badge" id="avatar-badge" hidden>Your photo</span>
+          </div>
+          <div class="avatar-actions">
+            <label class="btn btn-ghost upload-btn" for="avatar-file">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+              Upload a photo
+            </label>
+            <input id="avatar-file" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+            <p class="hint">JPG, PNG, WEBP or GIF. We crop it to a square.</p>
+            <button type="button" class="text-link" id="remove-photo" hidden>Remove photo</button>
+          </div>
+        </div>
+        <p class="sub-label">Or pick one of ours</p>
+        <div class="avatar-grid" id="avatar-grid" role="radiogroup" aria-label="Default avatars"></div>
+        <span class="error" id="avatar-err" role="alert"></span>
+      </fieldset>
+
+      <!-- Username -->
+      <div class="block field">
+        <label for="username">Username</label>
+        <div class="username-wrap">
+          <span class="at" aria-hidden="true">@</span>
+          <input class="input" id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false"
+                 maxlength="20" placeholder="yourname" aria-describedby="username-status username-err" required>
+          <span class="username-state" id="username-state" aria-hidden="true"></span>
+        </div>
+        <span class="hint" id="username-status">3–20 characters: letters, numbers, _ or .</span>
+        <span class="error" id="username-err" role="alert"></span>
+      </div>
+
+      <!-- Entrepreneur level -->
+      <fieldset class="block" aria-describedby="level-hint level-err">
+        <legend>What level entrepreneur are you?</legend>
+        <p class="sub-label level-hint" id="level-hint">Pick the one that fits best. It shows next to your name, and you can change it as you grow.</p>
+        <div class="levels" id="levels"></div>
+        <span class="error" id="level-err" role="alert"></span>
+      </fieldset>
+
+      <!-- Live preview -->
+      <div class="preview" aria-hidden="true">
+        <p class="sub-label">Preview</p>
+        <div class="preview-msg">
+          <img class="avatar" id="pv-avatar" width="40" height="40" alt="" src="/avatars/avatar-01.svg">
+          <div>
+            <div class="pv-meta"><strong id="pv-name">yourname</strong><span class="level-tag" id="pv-level" hidden></span><span class="pv-time">Today at <span id="pv-time"></span></span></div>
+            <p class="pv-text">Hey everyone 👋 Excited to be here.</p>
+          </div>
+        </div>
+      </div>
+
+      <p class="form-error" id="form-error" role="alert"></p>
+      <button class="btn btn-primary btn-block" type="submit" id="submit">
+        <span class="roll"><span data-text="Enter the chat →">Enter the chat →</span></span>
+      </button>
+    </form>
+  </main>
+
+  <script src="/js/setup.js"></script>
+</body>
+</html>

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{APP_NAME}} · {{TAGLINE}}</title>
+  <meta name="description" content="{{APP_NAME}} is an exclusive community for entrepreneurs aged {{AGE_MIN}}–{{AGE_MAX}}. Where like minds share what actually works.">
+  <link rel="icon" href="/brand/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0b0b0c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400;500&family=Orbitron:wght@600;700&display=swap">
+  <link rel="preload" href="/brand/city-sky.webp" as="image">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/landing.css">
+</head>
+<body class="landing">
+  <!-- Background: night sky over the city, with the blimp drifting across -->
+  <div class="sky" aria-hidden="true"></div>
+  <img class="blimp" id="blimp" src="/brand/blimp.png" alt="" aria-hidden="true" width="406" height="175">
+  <div class="shade" aria-hidden="true"></div>
+
+  <!-- Corner details -->
+  <header class="corner corner-tl mono" aria-hidden="true">
+    <span>№ 001</span>
+    <span>Est. 2026</span>
+  </header>
+  <nav class="corner corner-tr">
+    <button class="corner-link mono" type="button" id="header-login">Log in</button>
+  </nav>
+  <div class="corner corner-bl mono" aria-hidden="true">
+    <span>Share</span><span>Learn</span><span>Build</span><span>Scale</span>
+  </div>
+  <div class="corner corner-br mono">
+    <span>Exclusive</span><span>Ages {{AGE_MIN}}–{{AGE_MAX}}</span><span>Free to join</span>
+  </div>
+
+  <!-- Centre stage -->
+  <main class="stage">
+    <h1 class="wordmark">
+      <img class="wordmark-logo" src="/brand/logo.png" alt="" width="96" height="96">
+      <span class="wordmark-text">{{APP_NAME}}</span>
+    </h1>
+    <p class="tagline mono">Where like minds share what actually works</p>
+    <button class="enter-btn mono" type="button" id="enter-btn">
+      <i class="enter-dot" aria-hidden="true"></i><span id="enter-label">Join the club</span>
+    </button>
+  </main>
+
+  <p class="status-pill mono" id="live" role="status" hidden><i class="live-dot" aria-hidden="true"></i><span id="live-text"></span><span class="pill-sep" aria-hidden="true"></span><span class="pill-bar" id="live-bar" aria-hidden="true"></span><strong class="pill-count" id="live-count"></strong></p>
+
+  <!-- Sign up / log in -->
+  <dialog class="join-dialog" id="join-dialog" aria-label="Join or log in">
+    <button class="dialog-close" type="button" id="dialog-close" aria-label="Close">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+
+    <div class="card-pane" id="pane-signup">
+      <div class="card-head">
+        <h2>Join {{APP_NAME}}</h2>
+        <p>An exclusive community for entrepreneurs aged {{AGE_MIN}}–{{AGE_MAX}}. Takes 30 seconds, then pick a username and you’re in.</p>
+      </div>
+      <form id="signup-form" novalidate>
+        <div class="field">
+          <label for="su-name">Name</label>
+          <input class="input" id="su-name" name="name" autocomplete="name" maxlength="50" placeholder="Alex Rivera" aria-describedby="su-name-err" required>
+          <span class="error" id="su-name-err" role="alert"></span>
+        </div>
+        <div class="field">
+          <label for="su-email">Email</label>
+          <input class="input" id="su-email" name="email" type="email" autocomplete="email" placeholder="you@email.com" aria-describedby="su-email-err" required>
+          <span class="error" id="su-email-err" role="alert"></span>
+        </div>
+        <div class="field">
+          <label for="su-password">Create a password</label>
+          <div class="input-wrap">
+            <input class="input" id="su-password" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="8+ characters" aria-describedby="su-password-err" required>
+            <button class="input-btn" type="button" data-toggle-password="su-password" aria-label="Show password">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <span class="error" id="su-password-err" role="alert"></span>
+        </div>
+        <div class="field">
+          <label for="su-dob">Date of birth</label>
+          <input class="input" id="su-dob" name="dob" type="date" autocomplete="bday" aria-describedby="su-dob-hint su-dob-err" required>
+          <span class="hint" id="su-dob-hint">Members are {{AGE_MIN}}–{{AGE_MAX}}. We never show your birthday.</span>
+          <span class="error" id="su-dob-err" role="alert"></span>
+        </div>
+        <p class="form-error" id="su-error" role="alert"></p>
+        <button class="btn btn-primary btn-block" type="submit" id="su-submit">
+          <span class="roll"><span data-text="Join for free">Join for free</span></span>
+        </button>
+      </form>
+      <p class="switch">Already a member? <button type="button" class="text-btn" data-show="login">Log in</button></p>
+    </div>
+
+    <div class="card-pane" id="pane-login" hidden>
+      <div class="card-head">
+        <h2>Welcome back</h2>
+        <p>Log in to jump back into the chat.</p>
+      </div>
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="li-email">Email</label>
+          <input class="input" id="li-email" name="email" type="email" autocomplete="email" placeholder="you@email.com" required>
+        </div>
+        <div class="field">
+          <label for="li-password">Password</label>
+          <div class="input-wrap">
+            <input class="input" id="li-password" name="password" type="password" autocomplete="current-password" required>
+            <button class="input-btn" type="button" data-toggle-password="li-password" aria-label="Show password">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+        <p class="form-error" id="li-error" role="alert"></p>
+        <button class="btn btn-primary btn-block" type="submit" id="li-submit">
+          <span class="roll"><span data-text="Log in">Log in</span></span>
+        </button>
+      </form>
+      <p class="switch">New here? <button type="button" class="text-btn" data-show="signup">Create an account</button></p>
+    </div>
+  </dialog>
+
+  <script src="/js/blimp.js"></script>
+  <script src="/js/landing.js" data-age-min="{{AGE_MIN}}" data-age-max="{{AGE_MAX}}" data-app-name="{{APP_NAME}}"></script>
+</body>
+</html>

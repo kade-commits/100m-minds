@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Member requests · {{APP_NAME}}</title>
+  <link rel="icon" href="/brand/favicon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700&family=Geist:wght@400..700&family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/css/base.css">
+  <style>
+    .wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+    .top a { color: var(--text-2); text-decoration: none; }
+    .top a:hover { color: var(--text); }
+    h1 { margin: 0; font: 700 clamp(24px, 4vw, 34px)/1.1 var(--font-display); letter-spacing: 0.03em; text-transform: uppercase; }
+    .sub { margin: 8px 0 26px; color: var(--text-2); }
+    ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+    .req { padding: 16px 18px; border-radius: 14px; background: var(--s2); border: 1px solid var(--line); }
+    .req-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; font-size: 15.5px; line-height: 1.55; }
+    .req-meta { margin-top: 10px; font-size: 11px; color: var(--text-3); text-transform: none; letter-spacing: 0.02em; }
+    .req-meta strong { color: var(--text-2); }
+    .req-empty { padding: 40px 0; text-align: center; color: var(--text-3); }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="top">
+      <a class="brand" href="/home"><img class="brand-mark" src="/brand/logo.png" alt="" width="34" height="34"><span>{{APP_NAME}}</span></a>
+      <a class="mono" href="/home">← Back to the app</a>
+    </div>
+    <h1>Member requests</h1>
+    <p class="sub">{{COUNT}} sent in from the Home popup, newest first. Only admins can see this page.</p>
+    <ol>{{ROWS}}</ol>
+  </main>
+</body>
+</html>

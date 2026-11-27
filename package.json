@@ -1,0 +1,19 @@
+{
+  "name": "100m-minds",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A chat community for young entrepreneurs aged 16-25.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "multer": "^2.0.2",
+    "socket.io": "^4.8.1"
+  }
+}

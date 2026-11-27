@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>#general · {{APP_NAME}}</title>
+  <link rel="icon" href="/brand/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0b0b0c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700&family=Geist:wght@400..700&family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/chat.css">
+  <link rel="stylesheet" href="/css/sections.css">
+</head>
+<body class="chat-page">
+  <div class="app" id="app" data-panel="members" data-section="chat" data-dm="none">
+
+    <!-- ===== Top bar ===== -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <button class="icon-btn only-mobile" id="open-sidebar" aria-label="Open rooms" aria-controls="sidebar" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <a class="brand" href="/">
+          <img class="brand-mark" src="/brand/logo.png" alt="" width="34" height="34">
+          <span class="brand-name">{{APP_NAME}}</span>
+        </a>
+      </div>
+
+      <div class="topbar-room">
+        <span class="hash" id="room-hash" aria-hidden="true">#</span>
+        <img class="avatar room-avatar" id="room-avatar" width="28" height="28" alt="" hidden>
+        <h1 id="room-name">general</h1>
+        <span id="room-level"></span>
+        <span class="room-topic" id="room-topic"></span>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="search-trigger" id="open-search" aria-label="Search messages">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span>Search</span>
+          <kbd class="mono">Ctrl K</kbd>
+        </button>
+        <button class="icon-btn" id="toggle-members" aria-label="Show members" aria-pressed="true" title="Members">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></svg>
+        </button>
+        <button class="icon-btn" id="block-btn" aria-label="Block this member" title="Block" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>
+        </button>
+        <button class="icon-btn" id="invite" aria-label="Copy invite link" title="Invite friends">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20a6.5 6.5 0 0 1 11-4.7M19 14v6M16 17h6"/></svg>
+        </button>
+        <div class="profile-menu">
+          <button class="profile-btn" id="profile-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="profile-dropdown">
+            <img class="avatar" id="me-avatar" width="34" height="34" alt="Your profile">
+            <span class="status-dot online" aria-hidden="true"></span>
+          </button>
+          <div class="dropdown" id="profile-dropdown" role="menu" hidden>
+            <div class="dropdown-head">
+              <img class="avatar" id="me-avatar-lg" width="48" height="48" alt="">
+              <div>
+                <div class="dd-username" id="me-username"></div>
+                <div class="dd-level" id="me-level"></div>
+              </div>
+            </div>
+            <a role="menuitem" href="/setup" class="dd-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/></svg>
+              Edit profile
+            </a>
+            <button role="menuitem" class="dd-item" id="logout">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg>
+              Log out
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===== Left: rooms ===== -->
+    <nav class="sidebar" id="sidebar" aria-label="Rooms">
+      <div class="side-chat">
+      <div class="community-card">
+        <div class="community-name">{{APP_NAME}}</div>
+        <div class="community-meta mono"><span id="member-count">0 members</span><span class="dot-sep"></span><span class="online-count"><i class="mini-dot"></i><span id="online-count">0</span> online</span></div>
+      </div>
+      <div class="side-section">
+        <div class="side-label mono">Rooms</div>
+        <ul class="room-list" id="room-list"></ul>
+        <div class="room-soon">More rooms coming soon</div>
+      </div>
+      <div class="guidelines">
+        <div class="side-label mono">House rules</div>
+        <ol>
+          <li>Be kind. Everyone starts somewhere.</li>
+          <li>Share real numbers and real lessons.</li>
+          <li>No spam, scams or DMs asking for money.</li>
+        </ol>
+      </div>
+      </div>
+
+      <div class="side-dms">
+        <div class="side-dms-head">
+          <h2>Messages</h2>
+          <button class="icon-btn" id="new-dm-btn" aria-label="New message" title="New message">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8l-3.6.8.8-3.6Z"/></svg>
+          </button>
+        </div>
+        <ul class="dm-list" id="dm-list"></ul>
+        <p class="dm-list-empty" id="dm-list-empty">No conversations yet. Start one with the pencil.</p>
+      </div>
+    </nav>
+
+    <!-- ===== Middle: messages ===== -->
+    <main class="room" id="room" aria-label="Chat">
+      <div class="conn-banner" id="conn-banner" role="status" hidden>Reconnecting…</div>
+      <div class="scroller" id="scroller">
+        <div class="history-loader" id="history-loader" hidden><span class="spinner"></span></div>
+        <div class="room-welcome" id="room-welcome" hidden>
+          <div class="welcome-icon" aria-hidden="true">#</div>
+          <h2>Welcome to #<span id="welcome-room">general</span></h2>
+          <p id="welcome-topic"></p>
+        </div>
+        <div class="messages" id="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+      </div>
+
+      <button class="new-pill" id="new-pill" hidden>New messages <span aria-hidden="true">↓</span></button>
+
+      <div class="blocked-note" id="blocked-note" hidden>
+        You blocked <strong id="blocked-name"></strong>. <button type="button" class="text-link" id="unblock-inline">Unblock</button> to message them again.
+      </div>
+      <form class="composer" id="composer" autocomplete="off">
+        <div class="pending" id="pending" hidden></div>
+        <div class="composer-row">
+          <button type="button" class="icon-btn composer-btn" id="attach-btn" aria-label="Add a photo, video or link" title="Add a photo, video or link"
+                  aria-haspopup="menu" aria-expanded="false" aria-controls="attach-menu">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="plus" d="M12 8v8M8 12h8"/></svg>
+          </button>
+          <input type="file" id="file-input" multiple hidden>
+          <label class="sr-only" for="message-input">Message</label>
+          <textarea id="message-input" rows="1" placeholder="Message #general" enterkeyhint="send"></textarea>
+          <button type="button" class="icon-btn composer-btn" id="emoji-btn" aria-label="Insert emoji" title="Emoji">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="2.6"/></svg>
+          </button>
+          <button type="submit" class="send-btn" id="send-btn" aria-label="Send message" disabled>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>
+          </button>
+        </div>
+      </form>
+      <div class="typing" id="typing" aria-live="polite"></div>
+
+      <div class="drop-overlay" id="drop-overlay" hidden>
+        <div class="drop-box">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+          <strong>Drop to attach</strong>
+          <span>Photos and videos, up to 25 MB each</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- ===== Home ===== -->
+    <section class="view view-home" aria-labelledby="home-greeting">
+      <div class="home-inner">
+        <p class="home-date mono" id="home-date"></p>
+        <img class="avatar home-avatar" id="home-avatar" width="76" height="76" alt="">
+        <h1 class="home-greeting" id="home-greeting">Welcome</h1>
+        <p class="home-sub" id="home-sub"></p>
+        <button class="home-suggest" type="button" id="home-suggest">
+          <span aria-hidden="true">💡</span> Request something for the community
+        </button>
+      </div>
+    </section>
+
+    <!-- ===== Quotes ===== -->
+    <section class="view view-quotes" aria-labelledby="quotes-title">
+      <div class="quotes-inner">
+        <header class="quotes-head">
+          <div>
+            <h1 id="quotes-title">Quotes</h1>
+            <p>Words that keep the minds moving. Share one that gets you through the hard days.</p>
+          </div>
+          <div class="quotes-actions">
+            <div class="seg" role="tablist" aria-label="Sort quotes">
+              <button role="tab" class="seg-btn" data-sort="new" aria-selected="true">Newest</button>
+              <button role="tab" class="seg-btn" data-sort="top" aria-selected="false">Most loved</button>
+            </div>
+            <button class="btn btn-primary add-quote-btn" type="button" id="add-quote-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              Add a quote
+            </button>
+          </div>
+        </header>
+        <div class="quotes-grid" id="quotes-grid" aria-live="polite"></div>
+        <div class="quotes-empty" id="quotes-empty" hidden>
+          <div class="quote-mark" aria-hidden="true">“</div>
+          <p>No quotes yet. Be the first to share one that keeps you going.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Ideas board (opened from Home, not in the footer) ===== -->
+    <section class="view view-ideas" aria-labelledby="ideas-title">
+      <div class="ideas-inner">
+        <button class="back-btn mono" type="button" data-go="home">← Home</button>
+        <header class="ideas-head">
+          <div>
+            <h1 id="ideas-title">Ideas</h1>
+            <p>What should we add to {{APP_NAME}}? Vote for the ideas you want most. The most-voted get looked at first.</p>
+          </div>
+          <div class="seg" role="tablist" aria-label="Sort ideas">
+            <button role="tab" class="seg-btn" data-idea-sort="top" aria-selected="true">Top</button>
+            <button role="tab" class="seg-btn" data-idea-sort="new" aria-selected="false">New</button>
+          </div>
+        </header>
+        <form class="idea-form" id="idea-form" novalidate>
+          <label class="sr-only" for="idea-input">Your idea</label>
+          <textarea class="input idea-input" id="idea-input" rows="2" maxlength="500" placeholder="Request something: a new room, a feature, an event…"></textarea>
+          <div class="idea-form-row">
+            <span class="hint"><span id="idea-count">0</span>/500</span>
+            <p class="idea-error" id="idea-error" role="alert"></p>
+            <button class="btn btn-primary" type="submit" id="idea-submit">Post idea</button>
+          </div>
+        </form>
+        <ol class="ideas-list" id="ideas-list" aria-live="polite"></ol>
+        <div class="quotes-empty" id="ideas-empty" hidden>
+          <div class="request-icon" aria-hidden="true">💡</div>
+          <p>No ideas yet. Be the first to request something.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Learn (coming soon) ===== -->
+    <section class="view view-learn" aria-labelledby="learn-title">
+      <div class="learn-inner">
+        <div class="learn-icon" aria-hidden="true">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9 12 4.5 21.5 9 12 13.5Z"/><path d="M6.5 11v4.5c0 1.4 2.5 3 5.5 3s5.5-1.6 5.5-3V11M21.5 9v5.5"/></svg>
+        </div>
+        <span class="soon-pill mono"><i aria-hidden="true"></i>Coming soon</span>
+        <h1 id="learn-title">Learn from experienced minds</h1>
+        <p>Lessons, live Q&amp;As and real breakdowns from founders who’ve already built what you’re building.</p>
+      </div>
+    </section>
+
+    <!-- ===== Messages with no conversation open ===== -->
+    <section class="view view-dm-empty" aria-labelledby="dm-empty-title">
+      <div class="dm-empty-inner">
+        <div class="learn-icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5Z"/></svg>
+        </div>
+        <h1 id="dm-empty-title">Your messages</h1>
+        <p>Private conversations with other members. Only the two of you can see them.</p>
+        <button class="btn btn-primary dm-new" type="button" id="new-dm-btn-2">New message</button>
+        <ul class="dm-list dm-list-inline" id="dm-list-inline"></ul>
+      </div>
+    </section>
+
+    <!-- ===== Footer: sections ===== -->
+    <nav class="footer-nav" aria-label="Sections">
+      <a class="fn-item" href="/home" data-section="home">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7V19a1.5 1.5 0 0 1-1.5 1.5h-4v-6h-6v6H5A1.5 1.5 0 0 1 3.5 19Z"/></svg>
+        <span>Home</span>
+      </a>
+      <a class="fn-item" href="/chat" data-section="chat">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 12a8 8 0 0 1-11.7 7.1L3.5 20.5l1.4-5.1A8 8 0 1 1 20.5 12Z"/></svg>
+        <span>Chat</span><i class="fn-dot" id="chat-dot" hidden></i>
+      </a>
+      <a class="fn-item" href="/messages" data-section="messages">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5Z"/></svg>
+        <span>Messages</span><b class="fn-badge" id="dm-badge" hidden></b>
+      </a>
+      <a class="fn-item" href="/quotes" data-section="quotes">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18v-5.5C4 8.4 6 6 9.5 5.5M4 13h4.5a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 17ZM14 18v-5.5c0-4.1 2-6.5 5.5-7M14 13h4.5a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 14 17Z"/></svg>
+        <span>Quotes</span><i class="fn-dot" id="quotes-dot" hidden></i>
+      </a>
+      <a class="fn-item" href="/learn" data-section="learn">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 9 12 4.5 21.5 9 12 13.5Z"/><path d="M6.5 11v4.5c0 1.4 2.5 3 5.5 3s5.5-1.6 5.5-3V11"/></svg>
+        <span>Learn</span><em class="fn-soon mono">Soon</em>
+      </a>
+    </nav>
+
+    <!-- ===== Right: members / search ===== -->
+    <aside class="panel" id="panel" aria-label="Members">
+      <div class="panel-members" id="panel-members">
+        <div class="member-group">
+          <div class="side-label mono">Online — <span id="online-label">0</span></div>
+          <ul class="member-list" id="online-list"></ul>
+        </div>
+        <div class="member-group">
+          <div class="side-label mono">Offline — <span id="offline-label">0</span></div>
+          <ul class="member-list offline" id="offline-list"></ul>
+        </div>
+      </div>
+      <div class="panel-search" id="panel-search" hidden>
+        <form class="search-form" id="search-form" role="search">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <label class="sr-only" for="search-input">Search messages</label>
+          <input id="search-input" type="search" placeholder="Search #general" autocomplete="off">
+          <button type="button" class="icon-btn small" id="close-search" aria-label="Close search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </form>
+        <div class="search-results" id="search-results"></div>
+      </div>
+    </aside>
+
+    <div class="scrim" id="scrim" hidden></div>
+  </div>
+
+  <!-- "+" menu in the message box -->
+  <div class="attach-menu" id="attach-menu" role="menu" aria-label="Add to message" hidden>
+    <button type="button" role="menuitem" class="attach-item" data-attach="photo" aria-label="Photo" title="Photo">
+      <span class="attach-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>
+      </span>
+    </button>
+    <button type="button" role="menuitem" class="attach-item" data-attach="video" aria-label="Video" title="Video">
+      <span class="attach-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="14" height="14" rx="3"/><path d="m16.5 10 5-3v10l-5-3"/></svg>
+      </span>
+    </button>
+    <button type="button" role="menuitem" class="attach-item" data-attach="link" aria-label="Link" title="Link">
+      <span class="attach-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>
+      </span>
+    </button>
+  </div>
+
+  <!-- Paste-a-link box -->
+  <div class="link-popover" id="link-popover" role="dialog" aria-labelledby="link-label" hidden>
+    <form id="link-form" novalidate>
+      <label class="mono" id="link-label" for="link-input">Add a link</label>
+      <div class="link-row">
+        <input class="input" id="link-input" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://yourstore.com" aria-describedby="link-err">
+        <button class="btn btn-primary" type="submit">Add</button>
+      </div>
+      <span class="link-err" id="link-err" role="alert"></span>
+    </form>
+  </div>
+
+  <!-- Emoji picker (shared by the composer and reactions) -->
+  <div class="emoji-picker" id="emoji-picker" role="dialog" aria-label="Emoji picker" hidden>
+    <div class="ep-search">
+      <input type="search" id="ep-search" placeholder="Find an emoji" aria-label="Find an emoji">
+    </div>
+    <div class="ep-tabs" id="ep-tabs" role="tablist"></div>
+    <div class="ep-body" id="ep-body"></div>
+  </div>
+
+  <!-- Member profile card -->
+  <div class="user-card" id="user-card" role="dialog" aria-label="Member profile" hidden></div>
+
+  <!-- Image viewer -->
+  <dialog class="lightbox" id="lightbox" aria-label="Image viewer">
+    <img id="lightbox-img" alt="">
+    <div class="lightbox-bar">
+      <a id="lightbox-open" class="mono" href="#" target="_blank" rel="noopener">Open original</a>
+      <button class="icon-btn" id="lightbox-close" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+  </dialog>
+
+  <!-- New private message: pick a member -->
+  <dialog class="dm-picker" id="dm-picker" aria-labelledby="dm-picker-title">
+    <div class="dm-picker-head">
+      <h2 id="dm-picker-title">New message</h2>
+      <button class="icon-btn small" type="button" id="dm-picker-close" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <label class="sr-only" for="dm-picker-search">Search members</label>
+    <input class="input" id="dm-picker-search" type="search" placeholder="Search members" autocomplete="off">
+    <ul class="dm-picker-list" id="dm-picker-list"></ul>
+  </dialog>
+
+  <!-- Home popup: request things for the community -->
+  <aside class="request-pop" id="request-pop" role="dialog" aria-labelledby="request-title" hidden>
+    <button class="icon-btn small request-close" type="button" id="request-close" aria-label="Close">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <div class="request-icon" aria-hidden="true">💡</div>
+    <h2 id="request-title">Request something for the community</h2>
+    <p class="request-text">See what other members want added to {{APP_NAME}}, vote for the best ideas, or post your own.</p>
+    <div class="request-actions">
+      <button type="button" class="btn btn-ghost" id="request-later">Not now</button>
+      <button type="button" class="btn btn-primary" id="request-open">See ideas &amp; vote →</button>
+    </div>
+  </aside>
+
+  <!-- Add a quote -->
+  <dialog class="quote-dialog" id="quote-dialog" aria-labelledby="quote-dialog-title">
+    <form id="quote-form" novalidate>
+      <div class="dm-picker-head">
+        <h2 id="quote-dialog-title">Add a quote</h2>
+        <button class="icon-btn small" type="button" id="quote-dialog-close" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="field">
+        <label for="quote-text">The quote</label>
+        <textarea class="input quote-textarea" id="quote-text" maxlength="280" rows="4" placeholder="Discipline is choosing between what you want now and what you want most."></textarea>
+        <span class="hint"><span id="quote-count">0</span>/280</span>
+      </div>
+      <div class="field">
+        <label for="quote-author">Who said it? <span class="optional-tag">Optional</span></label>
+        <input class="input" id="quote-author" maxlength="60" placeholder="e.g. Abraham Lincoln. Leave blank if it’s your own words">
+      </div>
+      <p class="form-error" id="quote-error" role="alert"></p>
+      <div class="confirm-actions">
+        <button class="btn btn-ghost" type="button" id="quote-cancel">Cancel</button>
+        <button class="btn btn-primary" type="submit" id="quote-submit">Post quote</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Confirm dialog -->
+  <dialog class="confirm" id="confirm">
+    <form method="dialog">
+      <h2 id="confirm-title">Delete message?</h2>
+      <p id="confirm-text">This can’t be undone.</p>
+      <div class="confirm-actions">
+        <button class="btn btn-ghost" value="cancel">Cancel</button>
+        <button class="btn btn-danger" value="ok" id="confirm-ok">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/emoji-data.js"></script>
+  <script src="/js/chat.js"></script>
+</body>
+</html>
