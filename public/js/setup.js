@@ -90,6 +90,7 @@
     setPreview(src);
     $('#avatar-badge').hidden = true;
     $('#remove-photo').hidden = true;
+    $('#adjust-photo').hidden = true;
     $('#avatar-err').textContent = '';
   }
 
@@ -98,24 +99,36 @@
     markGrid(null);
     setPreview(user.avatar);
     $('#avatar-badge').hidden = false;
+    $('#adjust-photo').hidden = false;
   } else if (editing && user.avatar) {
     chooseDefault(user.avatar);
   } else {
     chooseDefault(avatars[Math.floor(Math.random() * avatars.length)]);
   }
 
-  // ---------- photo upload ----------
-  async function squareCrop(file, size) {
-    const bmp = await createImageBitmap(file);
-    const side = Math.min(bmp.width, bmp.height);
-    const out = Math.min(size, side);
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = out;
-    canvas.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, out, out);
-    bmp.close?.();
-    let blob = await new Promise((r) => canvas.toBlob(r, 'image/webp', 0.9));
-    if (!blob || blob.type !== 'image/webp') blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.9));
-    return blob;
+  // ---------- photo upload: move and zoom it to fit the circle ----------
+  const cropper = createCropper();
+  let photoSource = null; // the full photo behind the current crop, so it can be adjusted again
+
+  function loadImage(url) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = url;
+    });
+  }
+
+  function usePhoto(blob, source) {
+    state.photoBlob = blob;
+    state.defaultAvatar = null;
+    state.keepCurrent = false;
+    photoSource = source;
+    markGrid(null);
+    setPreview(URL.createObjectURL(blob));
+    $('#avatar-badge').hidden = false;
+    $('#remove-photo').hidden = false;
+    $('#adjust-photo').hidden = false;
   }
 
   $('#avatar-file').addEventListener('change', async (e) => {
@@ -126,20 +139,242 @@
     err.textContent = '';
     if (!/^image\/(png|jpe?g|webp|gif)$/.test(file.type)) { err.textContent = 'Use a JPG, PNG, WEBP or GIF image.'; return; }
     if (file.size > 15 * 1024 * 1024) { err.textContent = 'That image is over 15 MB. Try a smaller one.'; return; }
+    const url = URL.createObjectURL(file);
+    let img;
     try {
-      state.photoBlob = await squareCrop(file, 512);
-      state.defaultAvatar = null;
-      state.keepCurrent = false;
-      markGrid(null);
-      setPreview(URL.createObjectURL(state.photoBlob));
-      $('#avatar-badge').hidden = false;
-      $('#remove-photo').hidden = false;
+      img = await loadImage(url);
     } catch {
+      URL.revokeObjectURL(url);
       err.textContent = 'We couldn’t read that image. Try another one.';
+      return;
     }
+    const result = await cropper.open(img);
+    if (!result) { URL.revokeObjectURL(url); return; }
+    if (photoSource?.url.startsWith('blob:')) URL.revokeObjectURL(photoSource.url);
+    usePhoto(result.blob, { url, img, crop: result.crop });
+  });
+
+  // Reopen the editor on the same photo (or, when editing, on the photo already saved).
+  $('#adjust-photo').addEventListener('click', async () => {
+    let source = photoSource;
+    if (!source && state.keepCurrent && user.avatar) {
+      try {
+        source = { url: user.avatar, img: await loadImage(user.avatar) };
+      } catch {
+        $('#avatar-err').textContent = 'We couldn’t load your photo. Try uploading it again.';
+        return;
+      }
+    }
+    if (!source) return;
+    const result = await cropper.open(source.img, source.crop);
+    if (result) usePhoto(result.blob, { ...source, crop: result.crop });
   });
 
   $('#remove-photo').addEventListener('click', () => chooseDefault(avatars[0]));
+
+  function createCropper() {
+    const dialog = $('#crop-dialog');
+    const stage = $('#crop-stage');
+    const view = $('#crop-img');
+    const zoomInput = $('#crop-zoom');
+    const MAX_ZOOM = Number(zoomInput.max);
+    const OUT_SIZE = 512;
+    const pointers = new Map();
+    let img = null;
+    let size = 0;  // the stage's width (and height) on screen
+    let base = 1;  // scale at which the photo just covers the stage
+    let zoom = 1;  // 1 = just covers, up to MAX_ZOOM
+    let x = 0;     // photo's top-left corner, relative to the stage
+    let y = 0;
+    let pinch = null;
+    let done = null;
+
+    const scale = () => base * zoom;
+
+    // Keep the photo covering the whole stage: no empty edges inside the crop.
+    function render() {
+      const k = scale();
+      const w = img.naturalWidth * k;
+      const h = img.naturalHeight * k;
+      x = Math.min(0, Math.max(size - w, x));
+      y = Math.min(0, Math.max(size - h, y));
+      view.style.width = `${w}px`;
+      view.style.height = `${h}px`;
+      view.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      zoomInput.value = String(zoom);
+      zoomInput.style.setProperty('--fill', `${((zoom - 1) / (MAX_ZOOM - 1)) * 100}%`);
+    }
+
+    // Zoom while keeping the point under the finger, cursor or centre still.
+    function zoomTo(next, fx = size / 2, fy = size / 2) {
+      next = Math.min(MAX_ZOOM, Math.max(1, next));
+      const ratio = next / zoom;
+      x = fx - (fx - x) * ratio;
+      y = fy - (fy - y) * ratio;
+      zoom = next;
+      render();
+    }
+
+    // The crop as a square in the photo's own pixels, so it survives resizes and reopening.
+    function getCrop() {
+      const k = scale();
+      return { sx: -x / k, sy: -y / k, side: size / k };
+    }
+    function setCrop(crop) {
+      const shortSide = Math.min(img.naturalWidth, img.naturalHeight);
+      base = size / shortSide;
+      if (crop) {
+        zoom = Math.min(MAX_ZOOM, Math.max(1, shortSide / crop.side));
+        x = -crop.sx * scale();
+        y = -crop.sy * scale();
+      } else {
+        zoom = 1;
+        x = (size - img.naturalWidth * scale()) / 2;
+        y = (size - img.naturalHeight * scale()) / 2;
+      }
+      render();
+    }
+
+    const local = (e) => {
+      const r = stage.getBoundingClientRect();
+      return { px: e.clientX - r.left, py: e.clientY - r.top };
+    };
+    function startPinch() {
+      const [a, b] = [...pointers.values()];
+      pinch = {
+        dist: Math.hypot(a.px - b.px, a.py - b.py) || 1,
+        zoom,
+        mx: (a.px + b.px) / 2,
+        my: (a.py + b.py) / 2
+      };
+    }
+
+    stage.addEventListener('pointerdown', (e) => {
+      if (!img || pointers.size >= 2) return;
+      e.preventDefault();
+      try { stage.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+      pointers.set(e.pointerId, local(e));
+      stage.classList.add('dragging');
+      if (pointers.size === 2) startPinch();
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (!pointers.has(e.pointerId)) return;
+      const prev = pointers.get(e.pointerId);
+      const now = local(e);
+      pointers.set(e.pointerId, now);
+      if (pinch && pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        const mx = (a.px + b.px) / 2;
+        const my = (a.py + b.py) / 2;
+        x += mx - pinch.mx;
+        y += my - pinch.my;
+        pinch.mx = mx;
+        pinch.my = my;
+        zoomTo(pinch.zoom * (Math.hypot(a.px - b.px, a.py - b.py) / pinch.dist), mx, my);
+      } else if (pointers.size === 1) {
+        x += now.px - prev.px;
+        y += now.py - prev.py;
+        render();
+      }
+    });
+    const endPointer = (e) => {
+      pointers.delete(e.pointerId);
+      pinch = null;
+      if (!pointers.size) stage.classList.remove('dragging');
+    };
+    stage.addEventListener('pointerup', endPointer);
+    stage.addEventListener('pointercancel', endPointer);
+
+    stage.addEventListener('wheel', (e) => {
+      if (!img) return;
+      e.preventDefault();
+      const { px, py } = local(e);
+      const speed = e.deltaMode === 1 ? 0.05 : 0.0015;
+      zoomTo(zoom * Math.exp(-e.deltaY * speed), px, py);
+    }, { passive: false });
+
+    stage.addEventListener('keydown', (e) => {
+      if (!img) return;
+      const step = e.shiftKey ? 40 : 10;
+      const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+      if (moves[e.key]) {
+        e.preventDefault();
+        x += moves[e.key][0];
+        y += moves[e.key][1];
+        render();
+      } else if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        zoomTo(zoom * 1.1);
+      } else if (e.key === '-' || e.key === '_') {
+        e.preventDefault();
+        zoomTo(zoom / 1.1);
+      }
+    });
+
+    zoomInput.addEventListener('input', () => zoomTo(Number(zoomInput.value)));
+    $('#zoom-in').addEventListener('click', () => zoomTo(zoom * 1.25));
+    $('#zoom-out').addEventListener('click', () => zoomTo(zoom / 1.25));
+
+    window.addEventListener('resize', () => {
+      if (!dialog.open || !img) return;
+      const crop = getCrop();
+      size = stage.clientWidth;
+      setCrop(crop);
+    });
+
+    async function exportBlob() {
+      const { sx, sy, side } = getCrop();
+      const out = Math.max(64, Math.min(OUT_SIZE, Math.round(side)));
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = out;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, sx, sy, side, side, 0, 0, out, out);
+      let blob = await new Promise((r) => canvas.toBlob(r, 'image/webp', 0.9));
+      if (!blob || blob.type !== 'image/webp') blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.9));
+      if (!blob) throw new Error('export failed');
+      return blob;
+    }
+
+    function finish(result) {
+      if (dialog.open) dialog.close();
+      pointers.clear();
+      pinch = null;
+      stage.classList.remove('dragging');
+      const resolve = done;
+      done = null;
+      resolve?.(result);
+    }
+
+    $('#crop-cancel').addEventListener('click', () => finish(null));
+    dialog.addEventListener('cancel', (e) => { e.preventDefault(); finish(null); });
+    $('#crop-save').addEventListener('click', async () => {
+      const btn = $('#crop-save');
+      btn.disabled = true;
+      try {
+        const crop = getCrop();
+        finish({ blob: await exportBlob(), crop });
+      } catch {
+        finish(null);
+        $('#avatar-err').textContent = 'We couldn’t use that image. Try another one.';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    return {
+      open(image, crop) {
+        if (done) finish(null);
+        img = image;
+        view.src = image.src;
+        dialog.showModal();
+        size = stage.clientWidth;
+        setCrop(crop);
+        stage.focus({ preventScroll: true });
+        return new Promise((resolve) => { done = resolve; });
+      }
+    };
+  }
 
   // ---------- username ----------
   const status = $('#username-status');
