@@ -1021,6 +1021,7 @@
     state.dms = new Map((data.dms || []).map((d) => [d.room, d]));
     state.blocked = new Set(data.blocked || []);
     setFriends(data.friends);
+    $('#admin-link').hidden = !data.me.isAdmin;
     if (!state.greetedAs) state.greetedAs = data.me.isNew ? 'new' : 'back';
     indexMembers();
     renderMe();
@@ -1051,6 +1052,11 @@
     toast(type === 'request'
       ? `${who} sent you a friend request. Open Friends from your profile picture to answer.`
       : `${who} accepted your friend request. You’re friends now.`);
+  });
+
+  // Admins only: someone just created an account.
+  socket.on('admin:signup', (m) => {
+    toast(`New signup: ${m.name.split(' ')[0]}${Number.isFinite(m.age) ? `, ${m.age}` : ''}. See everyone in the Admin dashboard.`);
   });
 
   socket.on('message:new', (m) => {

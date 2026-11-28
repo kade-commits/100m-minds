@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Admin · {{APP_NAME}}</title>
+  <link rel="icon" href="/brand/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0b0b0c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700&family=Geist:wght@400..700&family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="admin-page">
+  <header class="admin-top">
+    <a class="brand" href="/home"><img class="brand-mark" src="/brand/logo.png" alt="" width="30" height="30"><span>{{APP_NAME}}</span></a>
+    <span class="admin-badge mono">Admin</span>
+    <nav class="admin-links">
+      <a class="mono" href="/requests">Member ideas</a>
+      <a class="mono" href="/home">← Back<span class="hide-sm"> to the app</span></a>
+    </nav>
+  </header>
+
+  <main class="admin-wrap">
+    <section class="admin-head">
+      <div>
+        <h1>Members</h1>
+        <p class="live-line mono"><i class="live-dot" aria-hidden="true"></i><span id="live-status">Connecting…</span></p>
+      </div>
+      <div class="admin-actions">
+        <button class="btn btn-ghost" type="button" id="alerts-btn" hidden>Turn on signup alerts</button>
+        <button class="btn btn-ghost" type="button" id="alerts-test" hidden>Send a test</button>
+        <a class="btn btn-ghost" href="/api/admin/members.csv" download id="csv-btn">Download spreadsheet</a>
+      </div>
+    </section>
+    <p class="alerts-note" id="alerts-note" hidden></p>
+
+    <section class="stats" id="stats" aria-label="Totals"></section>
+
+    <section class="card chart-card" aria-labelledby="chart-title">
+      <div class="card-head">
+        <h2 id="chart-title">Signups · last 30 days</h2>
+        <span class="mono chart-total" id="chart-total"></span>
+      </div>
+      <div class="chart" id="chart"></div>
+      <div class="chart-tip" id="chart-tip" role="status" hidden></div>
+    </section>
+
+    <section class="card members-card" aria-labelledby="members-title">
+      <div class="card-head">
+        <h2 id="members-title">Every account</h2>
+        <span class="mono chart-total" id="members-count"></span>
+      </div>
+      <div class="members-toolbar">
+        <label class="sr-only" for="member-search">Search accounts</label>
+        <input class="input" type="search" id="member-search" placeholder="Search name, email or username" autocomplete="off">
+        <div class="seg" role="tablist" aria-label="Show">
+          <button class="seg-btn" type="button" role="tab" data-filter="all" aria-selected="true">All</button>
+          <button class="seg-btn" type="button" role="tab" data-filter="members" aria-selected="false">Members</button>
+          <button class="seg-btn" type="button" role="tab" data-filter="setup" aria-selected="false">Setting up</button>
+        </div>
+        <label class="sr-only" for="member-sort">Sort</label>
+        <select class="input select" id="member-sort">
+          <option value="new">Newest first</option>
+          <option value="old">Oldest first</option>
+          <option value="active">Last active</option>
+          <option value="name">Name A–Z</option>
+        </select>
+      </div>
+      <div class="table-scroll">
+        <table class="members-table">
+          <thead>
+            <tr>
+              <th scope="col">Member</th>
+              <th scope="col">Email</th>
+              <th scope="col">Age</th>
+              <th scope="col">Level</th>
+              <th scope="col">Joined</th>
+              <th scope="col">Last active</th>
+              <th scope="col" title="Forum posts · comments · chat messages · friends">Activity</th>
+            </tr>
+          </thead>
+          <tbody id="members-body"></tbody>
+        </table>
+      </div>
+      <p class="members-empty" id="members-empty" hidden>No accounts match.</p>
+    </section>
+
+    <p class="admin-foot mono">Only admins can see this page. Times are shown in your own time zone.</p>
+  </main>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

@@ -11,6 +11,7 @@ const { Server } = require('socket.io');
 const config = require('./config');
 const { q, shapeMessage, shapeQuote, shapeIdea, shapePost, shapeComment, friendState, publicUser } = require('./lib/db');
 const { videoSeconds } = require('./lib/media');
+const webpush = require('web-push');
 
 const app = express();
 const server = http.createServer(app);
@@ -109,6 +110,55 @@ function ageOn(dob, now = new Date()) {
   const month = now.getUTCMonth() + 1;
   if (month < mo || (month === mo && now.getUTCDate() < d)) age--;
   return age;
+}
+
+// ---------- admin: who's joining, and alerts when someone signs up ----------
+// What the dashboard shows for one account. Passwords never leave the database.
+function adminRow(r) {
+  return {
+    id: r.id,
+    name: r.name,
+    email: r.email,
+    dob: r.dob,
+    age: ageOn(r.dob),
+    username: r.username,
+    avatar: r.avatar,
+    level: r.level || null,
+    joinedAt: r.created_at,
+    lastSeenAt: r.last_seen_at || null,
+    profileDone: Boolean(r.username),
+    posts: r.posts, comments: r.comments, messages: r.messages, friends: r.friends
+  };
+}
+const adminIds = () => (config.admins || []).map((name) => q.userByUsername.get(name)?.id).filter(Boolean);
+
+// Push keys are made once and kept with the database, so they survive restarts and redeploys.
+const vapid = (() => {
+  const file = path.join(config.dataDir, 'vapid-keys.json');
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    const keys = webpush.generateVAPIDKeys();
+    fs.writeFileSync(file, JSON.stringify(keys), { mode: 0o600 });
+    return keys;
+  }
+})();
+webpush.setVapidDetails(config.siteUrl, vapid.publicKey, vapid.privateKey);
+
+// Tell admins: live in the app (and on /admin), and as a push notification on their devices.
+function notifyAdmins(event, payload, push) {
+  io.to('admins').emit(event, payload);
+  if (!push) return;
+  const body = JSON.stringify(push);
+  for (const uid of adminIds()) {
+    for (const sub of q.pushSubsFor.all(uid)) {
+      webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, body, { TTL: 24 * 3600, urgency: 'high' })
+        .catch((err) => {
+          if (err.statusCode === 404 || err.statusCode === 410) q.deletePushSub.run(sub.endpoint); // device unsubscribed
+          else console.error('push failed:', err.statusCode || err.message);
+        });
+    }
+  }
 }
 
 function me(u) {
@@ -237,6 +287,18 @@ app.get(['/home', '/chat', '/messages', '/quotes', '/learn', '/ideas', '/forum',
   if (!req.user.username) return res.redirect('/setup');
   res.type('html').send(render('chat.html'));
 });
+// Admin dashboard: every account, signups over time, alerts. Admins only; everyone else gets "Not found".
+app.get('/admin', (req, res) => {
+  if (!req.user) return res.redirect('/?login=1');
+  if (!isAdmin(req.user)) return res.status(404).type('text').send('Not found');
+  res.type('html').send(render('admin.html'));
+});
+// The notification helper must never be stale, so browsers always re-check it.
+app.get('/sw.js', (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  res.sendFile(path.join(PUBLIC, 'sw.js'));
+});
+
 // Members' requests, readable only by the usernames in config.admins.
 app.get('/requests', (req, res) => {
   if (!req.user) return res.redirect('/?login=1');
@@ -298,6 +360,14 @@ app.post('/api/signup', async (req, res) => {
   q.insertUser.run(id, name, email, await hashPassword(password, salt), salt, dob, Date.now());
   startSession(res, id);
   res.json({ user: me(q.userById.get(id)), next: '/setup' });
+
+  const accounts = q.accountCount.get().n;
+  notifyAdmins('admin:signup', adminRow(q.adminMember.get(id)), {
+    title: 'New signup 🎉',
+    body: `${name.split(' ')[0]}, ${age} just joined · ${accounts} account${accounts === 1 ? '' : 's'}, ${Math.max(0, config.freeSpots - q.memberCount.get().n)} free spots left`,
+    url: '/admin',
+    tag: `signup-${id}`
+  });
 });
 
 app.post('/api/login', async (req, res) => {
@@ -362,6 +432,8 @@ app.post('/api/profile', (req, res, next) => {
   }
   const updated = q.userById.get(user.id);
 
+  // The dashboard row updates live: username, picture, level, "profile done".
+  io.to('admins').emit('admin:member', adminRow(q.adminMember.get(user.id)));
   if (firstTime) {
     io.emit('member:join', publicUser(updated));
     const room = config.rooms[0].id;
@@ -394,6 +466,74 @@ app.post('/api/upload', requireMember, (req, res, next) => {
     return { id, url, kind, name, size: f.size, duration };
   });
   res.json({ files });
+});
+
+// ---------- admin API (only for usernames in ADMINS / config.admins) ----------
+const requireAdmin = (req, res, next) => (isAdmin(req.user) ? next() : res.status(404).json({ error: 'Not found.' }));
+
+app.get('/api/admin/overview', requireAdmin, (req, res) => {
+  res.json({
+    members: q.adminMembers.all().map(adminRow),
+    online: [...online.keys()],
+    freeSpots: config.freeSpots,
+    levels: config.levels,
+    now: Date.now()
+  });
+});
+
+// Spreadsheet of every account (opens in Excel, Numbers or Google Sheets).
+app.get('/api/admin/members.csv', requireAdmin, (req, res) => {
+  const levels = new Map(config.levels.map((l) => [l.id, l.label]));
+  const when = (ts) => (ts ? new Date(ts).toISOString().replace('T', ' ').slice(0, 16) + ' UTC' : '');
+  // Quote every cell; neutralise cells a spreadsheet would treat as a formula.
+  const cell = (v) => {
+    let s = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  const head = ['Joined', 'Name', 'Email', 'Age', 'Date of birth', 'Username', 'Level', 'Profile finished',
+    'Last active', 'Forum posts', 'Forum comments', 'Chat messages', 'Friends'];
+  const rows = q.adminMembers.all().map(adminRow).map((m) => [
+    when(m.joinedAt), m.name, m.email, Number.isNaN(m.age) ? '' : m.age, m.dob, m.username || '', levels.get(m.level) || '',
+    m.profileDone ? 'Yes' : 'No', online.has(m.id) ? 'Online now' : when(m.lastSeenAt), m.posts, m.comments, m.messages, m.friends
+  ]);
+  const csv = '﻿' + [head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
+  const date = new Date().toISOString().slice(0, 10);
+  res.set('Content-Disposition', `attachment; filename="100m-minds-members-${date}.csv"`);
+  res.type('text/csv').send(csv);
+});
+
+// Push notifications: the browser asks for the key, then registers this device.
+app.get('/api/push/key', requireAdmin, (req, res) => res.json({ publicKey: vapid.publicKey }));
+app.post('/api/push/subscribe', requireAdmin, (req, res) => {
+  const sub = req.body?.subscription;
+  const endpoint = String(sub?.endpoint ?? '');
+  const p256dh = String(sub?.keys?.p256dh ?? '');
+  const auth = String(sub?.keys?.auth ?? '');
+  if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000 || !p256dh || !auth || p256dh.length > 200 || auth.length > 100) {
+    return res.status(400).json({ error: 'That device can’t receive notifications.' });
+  }
+  q.savePushSub.run(endpoint, req.user.id, p256dh, auth, Date.now());
+  res.json({ ok: true });
+});
+app.post('/api/push/unsubscribe', requireAdmin, (req, res) => {
+  const endpoint = String(req.body?.endpoint ?? '');
+  const row = q.pushSubsFor.all(req.user.id).find((s) => s.endpoint === endpoint);
+  if (row) q.deletePushSub.run(endpoint);
+  res.json({ ok: true });
+});
+app.post('/api/push/test', requireAdmin, async (req, res) => {
+  const subs = q.pushSubsFor.all(req.user.id);
+  if (!subs.length) return res.status(400).json({ error: 'Turn on notifications first.' });
+  const body = JSON.stringify({ title: 'Signup alerts are on ✅', body: 'You’ll get one of these each time someone joins $100M Minds.', url: '/admin', tag: 'test' });
+  const results = await Promise.allSettled(subs.map((s) => webpush.sendNotification(
+    { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: 600 })));
+  results.forEach((r, i) => {
+    if (r.status === 'rejected' && [404, 410].includes(r.reason?.statusCode)) q.deletePushSub.run(subs[i].endpoint);
+  });
+  const sent = results.filter((r) => r.status === 'fulfilled').length;
+  if (!sent) return res.status(502).json({ error: 'The notification service didn’t accept it. Turn notifications off and on again.' });
+  res.json({ ok: true, sent });
 });
 
 app.get('/api/search', requireMember, (req, res) => {
@@ -472,11 +612,14 @@ io.on('connection', (socket) => {
 
   // First time in the app → "Welcome"; after that → "Welcome back".
   const user = q.userById.get(uid);
+  q.touchLastSeen.run(Date.now(), uid);
+  if (isAdmin(user)) socket.join('admins');
+  io.to('admins').emit('admin:presence', { userId: uid, online: true });
   const isNew = !user.welcomed_at;
   if (isNew) q.markWelcomed.run(Date.now(), uid);
 
   socket.emit('init', {
-    me: { ...me(user), isNew },
+    me: { ...me(user), isNew, isAdmin: isAdmin(user) },
     config: clientConfig,
     members: q.members.all().map(publicUser),
     online: [...online.keys()],
@@ -813,11 +956,13 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
+    q.touchLastSeen.run(Date.now(), uid);
     const left = (online.get(uid) || 1) - 1;
     if (left > 0) online.set(uid, left);
     else {
       online.delete(uid);
       io.emit('presence', { userId: uid, online: false });
+      io.to('admins').emit('admin:presence', { userId: uid, online: false, lastSeenAt: Date.now() });
     }
   });
 });

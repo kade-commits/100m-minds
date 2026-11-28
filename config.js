@@ -39,6 +39,8 @@ module.exports = {
   freeSpots: 100,
 
   port: Number(process.env.PORT) || 3000,
+  // The public address, used as the contact for push notifications.
+  siteUrl: process.env.SITE_URL || 'https://www.100mminds.com',
   dataDir: DATA_DIR || path.join(__dirname, 'data'),
   uploadsDir: DATA_DIR ? path.join(DATA_DIR, 'uploads') : path.join(__dirname, 'uploads'),
 
