@@ -257,6 +257,12 @@ app.get('/api/stats', (req, res) => {
   res.json({ members: q.memberCount.get().n, online: online.size, freeSpots: config.freeSpots });
 });
 
+// Quick "is it up?" check for the host (and for confirming a deploy went live).
+app.get('/healthz', (req, res) => {
+  q.memberCount.get(); // touches the database, so a broken disk shows up here
+  res.type('text').send('ok');
+});
+
 app.post('/api/signup', async (req, res) => {
   if (!authLimit(clientIp(req))) return res.status(429).json({ error: 'Too many attempts. Try again in a minute.' });
   const name = String(req.body?.name ?? '').trim().replace(/\s+/g, ' ');
