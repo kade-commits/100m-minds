@@ -9,7 +9,8 @@ const multer = require('multer');
 const { Server } = require('socket.io');
 
 const config = require('./config');
-const { q, shapeMessage, shapeQuote, shapeIdea, publicUser } = require('./lib/db');
+const { q, shapeMessage, shapeQuote, shapeIdea, shapePost, shapeComment, friendState, publicUser } = require('./lib/db');
+const { videoSeconds } = require('./lib/media');
 
 const app = express();
 const server = http.createServer(app);
@@ -92,6 +93,9 @@ const uploadLimit = limiter(20, 60_000);
 const quoteLimit = limiter(5, 10 * 60_000);
 const requestLimit = limiter(5, 60 * 60_000);
 const voteLimit = limiter(60, 60_000);
+const postLimit = limiter(5, 10 * 60_000);
+const commentLimit = limiter(15, 60_000);
+const friendLimit = limiter(40, 60 * 60_000);
 const isAdmin = (user) => Boolean(user?.username) &&
   (config.admins || []).some((name) => name.toLowerCase() === user.username.toLowerCase());
 
@@ -137,7 +141,9 @@ const clientConfig = {
   levels: config.levels,
   maxMessageLength: config.maxMessageLength,
   maxAttachmentsPerMessage: config.maxAttachmentsPerMessage,
-  maxUploadBytes: config.maxUploadBytes
+  maxUploadBytes: config.maxUploadBytes,
+  maxVideoBytes: config.maxVideoBytes,
+  forum: config.forum
 };
 
 // ---------- middleware ----------
@@ -202,7 +208,9 @@ function uploader(subdir, types, maxBytes, maxFiles) {
   });
 }
 const avatarUpload = uploader('avatars', IMAGE_TYPES, config.maxAvatarBytes, 1);
-const mediaUpload = uploader('media', { ...IMAGE_TYPES, ...VIDEO_TYPES }, config.maxUploadBytes, config.maxAttachmentsPerMessage);
+// Videos may be bigger than photos; photos over their own limit are turned away after upload.
+const mediaUpload = uploader('media', { ...IMAGE_TYPES, ...VIDEO_TYPES },
+  Math.max(config.maxUploadBytes, config.maxVideoBytes), config.maxAttachmentsPerMessage);
 
 // Run a multer middleware and turn its errors into JSON.
 const withUpload = (mw) => (req, res, next) => mw(req, res, (err) => {
@@ -224,7 +232,7 @@ app.get('/setup', (req, res) => {
   res.type('html').send(render('setup.html'));
 });
 // The members' app: one page with four sections switched from the footer bar.
-app.get(['/home', '/chat', '/messages', '/quotes', '/learn', '/ideas'], (req, res) => {
+app.get(['/home', '/chat', '/messages', '/quotes', '/learn', '/ideas', '/forum', '/forum/:post'], (req, res) => {
   if (!req.user) return res.redirect('/?login=1');
   if (!req.user.username) return res.redirect('/setup');
   res.type('html').send(render('chat.html'));
@@ -370,13 +378,20 @@ app.post('/api/upload', requireMember, (req, res, next) => {
   if (!uploadLimit(req.user.id)) return res.status(429).json({ error: 'Slow down a little — too many uploads.' });
   next();
 }, withUpload(mediaUpload.array('files', config.maxAttachmentsPerMessage)), (req, res) => {
-  const files = (req.files || []).map((f) => {
+  const uploaded = req.files || [];
+  const tooBig = uploaded.find((f) => !f.mimetype.startsWith('video/') && f.size > config.maxUploadBytes);
+  if (tooBig) {
+    for (const f of uploaded) fs.rm(f.path, { force: true }, () => {});
+    return res.status(413).json({ error: `Photos can be up to ${Math.round(config.maxUploadBytes / 1048576)} MB.` });
+  }
+  const files = uploaded.map((f) => {
     const id = crypto.randomUUID();
     const kind = f.mimetype.startsWith('video/') ? 'video' : 'image';
     const url = `/uploads/media/${f.filename}`;
     const name = path.basename(f.originalname).slice(0, 120) || 'file';
-    q.insertUpload.run(id, req.user.id, url, kind, name, f.size, Date.now());
-    return { id, url, kind, name, size: f.size };
+    const duration = kind === 'video' ? videoSeconds(f.path, f.mimetype) : null;
+    q.insertUpload.run(id, req.user.id, url, kind, name, f.size, duration, Date.now());
+    return { id, url, kind, name, size: f.size, duration };
   });
   res.json({ files });
 });
@@ -413,6 +428,27 @@ function emitToRoom(room, event, payload) {
   else io.to(room).emit(event, payload);
 }
 
+// Post and comment text: tidy line breaks, no runs of blank lines.
+const cleanText = (s) => String(s ?? '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+
+// Check a post's or comment's attachments: your own fresh uploads, at most a few,
+// and videos no longer than a minute. Uploads are only marked used once the post is saved.
+function takeAttachments(uid, uploadIds) {
+  const F = config.forum;
+  const ids = Array.isArray(uploadIds) ? uploadIds.map(String) : [];
+  if (ids.length > F.maxAttachments) return { error: `Up to ${F.maxAttachments} photos or videos at a time.` };
+  const attachments = [];
+  for (const id of ids) {
+    const up = q.uploadForUser.get(id, uid);
+    if (!up) return { error: 'One of your attachments expired. Attach it again.' };
+    if (up.kind === 'video' && up.duration && up.duration > F.maxVideoSeconds + 0.5) {
+      return { error: `Videos can be up to ${F.maxVideoSeconds} seconds. “${up.name}” is ${Math.round(up.duration)} seconds.` };
+    }
+    attachments.push({ url: up.url, kind: up.kind, name: up.name, size: up.size, duration: up.duration ?? null });
+  }
+  return { attachments, commit: () => { for (const id of ids) q.markUploadUsed.run(id); } };
+}
+
 // A member's DM list: one entry per conversation, newest first, with unread counts.
 function dmList(uid) {
   return q.dmLastMessages.all(uid, uid).map((row) => {
@@ -445,7 +481,8 @@ io.on('connection', (socket) => {
     members: q.members.all().map(publicUser),
     online: [...online.keys()],
     dms: dmList(uid),
-    blocked: q.myBlocks.all(uid).map((r) => r.blocked_id)
+    blocked: q.myBlocks.all(uid).map((r) => r.blocked_id),
+    friends: friendState(uid)
   });
 
   const reply = (ack, payload) => typeof ack === 'function' && ack(payload);
@@ -613,11 +650,163 @@ io.on('connection', (socket) => {
     reply(ack, { ok: true });
   });
 
+  // ---- forum: posts, upvotes, threaded comments, comment likes ----
+  socket.on('forum:list', (data, ack) => {
+    const LIMIT = 100;
+    let rows;
+    if (data?.sort === 'new') rows = q.postsNew.all(uid, LIMIT);
+    else if (data?.sort === 'top') rows = q.postsTop.all(uid, LIMIT);
+    else {
+      // Hot: votes and comments, cooling off with age
+      const now = Date.now();
+      const hot = (p) => (p.votes + p.comments * 0.5 + 1) / Math.pow((now - p.created_at) / 36e5 + 2, 1.5);
+      rows = q.postsNew.all(uid, 300).sort((a, b) => hot(b) - hot(a)).slice(0, LIMIT);
+    }
+    reply(ack, { posts: rows.map(shapePost) });
+  });
+
+  socket.on('forum:get', (data, ack) => {
+    const row = q.postById.get(uid, Number(data?.id));
+    if (!row) return reply(ack, { error: 'That post was deleted.' });
+    reply(ack, { post: shapePost(row), comments: q.commentsForPost.all(uid, row.id).map(shapeComment) });
+  });
+
+  socket.on('forum:post', (data, ack) => {
+    const F = config.forum;
+    const title = String(data?.title ?? '').replace(/\s+/g, ' ').trim();
+    const body = cleanText(data?.body);
+    if (title.length < 3) return reply(ack, { error: 'Give your post a title.' });
+    if (title.length > F.maxTitle) return reply(ack, { error: `Titles can be up to ${F.maxTitle} characters.` });
+    if (body.length > F.maxBody) return reply(ack, { error: `Posts can be up to ${F.maxBody} characters.` });
+    const att = takeAttachments(uid, data?.uploadIds);
+    if (att.error) return reply(ack, { error: att.error });
+    if (!postLimit(uid)) return reply(ack, { error: 'You’ve posted a lot just now. Try again in a few minutes.' });
+    att.commit();
+    const info = q.insertPost.run(uid, title, body, JSON.stringify(att.attachments), Date.now());
+    q.addPostVote.run(info.lastInsertRowid, uid, Date.now()); // your post starts with your upvote
+    const post = shapePost(q.postById.get(uid, info.lastInsertRowid));
+    io.emit('forum:post:new', { ...post, voted: false });
+    reply(ack, { ok: true, post });
+  });
+
+  socket.on('forum:vote', (data, ack) => {
+    const id = Number(data?.id);
+    if (!q.postById.get(uid, id)) return reply(ack, { error: 'That post was deleted.' });
+    if (!voteLimit(uid)) return reply(ack, { error: 'Easy there. Try again in a moment.' });
+    const voted = !q.hasPostVote.get(id, uid);
+    if (voted) q.addPostVote.run(id, uid, Date.now());
+    else q.removePostVote.run(id, uid);
+    io.emit('forum:post:votes', { id, votes: q.postVoteCount.get(id).n, userId: uid, voted });
+    reply(ack, { ok: true });
+  });
+
+  socket.on('forum:delete', (data, ack) => {
+    const row = q.postById.get(uid, Number(data?.id));
+    if (!row || row.user_id !== uid) return reply(ack, { error: 'You can only delete your own posts.' });
+    q.deletePost.run(row.id);
+    io.emit('forum:post:deleted', { id: row.id });
+    reply(ack, { ok: true });
+  });
+
+  socket.on('forum:comment', (data, ack) => {
+    const F = config.forum;
+    const post = q.postById.get(uid, Number(data?.postId));
+    if (!post) return reply(ack, { error: 'That post was deleted.' });
+    let parentId = null;
+    if (data?.parentId != null) {
+      const parent = q.commentById.get(uid, Number(data.parentId));
+      if (!parent || parent.post_id !== post.id) return reply(ack, { error: 'That comment is gone.' });
+      if (parent.deleted) return reply(ack, { error: 'You can’t reply to a deleted comment.' });
+      parentId = parent.id;
+    }
+    const body = cleanText(data?.body);
+    if (body.length > F.maxComment) return reply(ack, { error: `Comments can be up to ${F.maxComment} characters.` });
+    const att = takeAttachments(uid, data?.uploadIds);
+    if (att.error) return reply(ack, { error: att.error });
+    if (!body && !att.attachments.length) return reply(ack, { error: 'Write something or attach a photo or video.' });
+    if (!commentLimit(uid)) return reply(ack, { error: 'You’re commenting fast. Take a breath.' });
+    att.commit();
+    const info = q.insertComment.run(post.id, parentId, uid, body, JSON.stringify(att.attachments), Date.now());
+    const comment = shapeComment(q.commentById.get(uid, info.lastInsertRowid));
+    io.emit('forum:comment:new', { ...comment, liked: false });
+    io.emit('forum:post:comments', { id: post.id, comments: q.postCommentCount.get(post.id).n });
+    reply(ack, { ok: true, comment });
+  });
+
+  socket.on('forum:comment:like', (data, ack) => {
+    const row = q.commentById.get(uid, Number(data?.id));
+    if (!row || row.deleted) return reply(ack, { error: 'That comment is gone.' });
+    if (!voteLimit(uid)) return reply(ack, { error: 'Easy there. Try again in a moment.' });
+    const liked = !q.hasCommentLike.get(row.id, uid);
+    if (liked) q.addCommentLike.run(row.id, uid, Date.now());
+    else q.removeCommentLike.run(row.id, uid);
+    io.emit('forum:comment:likes', { id: row.id, postId: row.post_id, likes: q.commentLikeCount.get(row.id).n, userId: uid, liked });
+    reply(ack, { ok: true });
+  });
+
+  socket.on('forum:comment:delete', (data, ack) => {
+    const row = q.commentById.get(uid, Number(data?.id));
+    if (!row || row.deleted || row.user_id !== uid) return reply(ack, { error: 'You can only delete your own comments.' });
+    q.softDeleteComment.run(row.id);
+    io.emit('forum:comment:deleted', { id: row.id, postId: row.post_id });
+    io.emit('forum:post:comments', { id: row.post_id, comments: q.postCommentCount.get(row.post_id).n });
+    reply(ack, { ok: true });
+  });
+
+  // ---- friends ----
+  const pushFriends = (...ids) => { for (const id of ids) io.to(`user:${id}`).emit('friends', friendState(id)); };
+  const friendTarget = (data) => {
+    const other = String(data?.userId ?? '');
+    const them = other && other !== uid ? q.userById.get(other) : null;
+    return them && them.username ? other : null;
+  };
+
+  socket.on('friend:request', (data, ack) => {
+    const other = friendTarget(data);
+    if (!other) return reply(ack, { error: 'Unknown member.' });
+    if (q.isBlocked.get(uid, other, other, uid)) return reply(ack, { error: 'You can’t add this member.' });
+    const row = q.friendRow.get(uid, other, other, uid);
+    if (row?.status === 'accepted') return reply(ack, { ok: true });
+    if (row && row.requester_id === other) {
+      // They already asked you: sending one back means yes.
+      q.acceptFriend.run(Date.now(), other, uid);
+      io.to(`user:${other}`).emit('friend:notify', { type: 'accepted', userId: uid });
+    } else if (!row) {
+      if (!friendLimit(uid)) return reply(ack, { error: 'That’s a lot of requests. Try again later.' });
+      q.insertFriendRequest.run(uid, other, Date.now());
+      io.to(`user:${other}`).emit('friend:notify', { type: 'request', userId: uid });
+    }
+    pushFriends(uid, other);
+    reply(ack, { ok: true });
+  });
+
+  socket.on('friend:accept', (data, ack) => {
+    const other = friendTarget(data);
+    if (!other) return reply(ack, { error: 'Unknown member.' });
+    const result = q.acceptFriend.run(Date.now(), other, uid);
+    if (!result.changes) return reply(ack, { error: 'That request isn’t there anymore.' });
+    io.to(`user:${other}`).emit('friend:notify', { type: 'accepted', userId: uid });
+    pushFriends(uid, other);
+    reply(ack, { ok: true });
+  });
+
+  // Decline a request, cancel your own, or unfriend: all remove the pair's row.
+  socket.on('friend:remove', (data, ack) => {
+    const other = friendTarget(data);
+    if (!other) return reply(ack, { error: 'Unknown member.' });
+    q.deleteFriendship.run(uid, other, other, uid);
+    pushFriends(uid, other);
+    reply(ack, { ok: true });
+  });
+
   socket.on('block', (data, ack) => {
     const other = String(data?.userId ?? '');
     if (!other || other === uid || !q.userById.get(other)) return reply(ack, { error: 'Unknown member.' });
-    if (data?.block) q.addBlock.run(uid, other, Date.now());
-    else q.removeBlock.run(uid, other);
+    if (data?.block) {
+      q.addBlock.run(uid, other, Date.now());
+      q.deleteFriendship.run(uid, other, other, uid); // blocking also ends a friendship or request
+      pushFriends(uid, other);
+    } else q.removeBlock.run(uid, other);
     const blocked = q.myBlocks.all(uid).map((r) => r.blocked_id);
     io.to(`user:${uid}`).emit('blocks', { blocked });
     reply(ack, { ok: true, blocked });

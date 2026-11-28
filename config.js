@@ -45,6 +45,16 @@ module.exports = {
   // Limits
   maxMessageLength: 2000,
   maxAttachmentsPerMessage: 10,
-  maxUploadBytes: 25 * 1024 * 1024, // 25 MB per file
-  maxAvatarBytes: 5 * 1024 * 1024
+  maxUploadBytes: 25 * 1024 * 1024,  // 25 MB per photo
+  maxVideoBytes: 100 * 1024 * 1024,  // 100 MB per video (a minute of phone video fits)
+  maxAvatarBytes: 5 * 1024 * 1024,
+
+  // Forum
+  forum: {
+    maxTitle: 200,
+    maxBody: 5000,
+    maxComment: 2000,
+    maxAttachments: 4,     // per post or comment
+    maxVideoSeconds: 60
+  }
 };

@@ -49,8 +49,11 @@
     started: false,
     quotes: [],
     quoteSort: 'new',         // new | top
-    quotesUnseen: false       // someone posted a quote while I was elsewhere
+    quotesUnseen: false,      // someone posted a quote while I was elsewhere
+    friends: { friends: new Set(), incoming: new Set(), outgoing: new Set() }
   };
+  // Other parts of the app (forum.js) plug in here.
+  const hooks = {};
 
   const socket = io({ transports: ['websocket', 'polling'] });
 
@@ -111,6 +114,7 @@
     if (state.section === 'learn') label = 'Learn';
     else if (state.section === 'quotes') label = 'Quotes';
     else if (state.section === 'ideas') label = 'Ideas';
+    else if (state.section === 'forum') label = hooks.forum?.title?.() || 'Forum';
     else if (state.section === 'messages') label = isDm(state.room) && state.me ? roomInfo(state.room).name : 'Messages';
     else if (state.section === 'chat') label = state.room ? `#${state.room}` : 'Chat';
     const dmUnread = [...state.dms.values()].reduce((n, d) => n + (d.unread || 0), 0);
@@ -402,7 +406,7 @@
     $('#room-topic').textContent = '';
 
     if (!roomVisible()) {
-      name.textContent = { home: 'Home', learn: 'Learn', messages: 'Messages', quotes: 'Quotes', ideas: 'Ideas' }[state.section] || '';
+      name.textContent = { home: 'Home', learn: 'Learn', messages: 'Messages', quotes: 'Quotes', ideas: 'Ideas', forum: 'Forum' }[state.section] || '';
       updateTitle();
       return;
     }
@@ -479,7 +483,7 @@
   // Sections: Home / Chat / Messages / Learn
   // ======================================================================
   // 'ideas' is a page opened from Home; it has no footer button of its own.
-  const SECTIONS = ['home', 'chat', 'messages', 'quotes', 'learn', 'ideas'];
+  const SECTIONS = ['home', 'forum', 'chat', 'messages', 'quotes', 'learn', 'ideas'];
   const sectionFromPath = () => {
     const p = location.pathname.split('/')[1];
     return SECTIONS.includes(p) ? p : 'home';
@@ -491,6 +495,7 @@
 
   function sectionUrl() {
     if (state.section === 'messages' && isDm(state.room)) return `/messages?with=${encodeURIComponent(roomInfo(state.room).name)}`;
+    if (state.section === 'forum' && hooks.forum) return hooks.forum.url();
     return `/${state.section}`;
   }
 
@@ -518,6 +523,8 @@
       if (state.section === 'home') renderHome();
       if (state.section === 'quotes') { state.quotesUnseen = false; loadQuotes(); }
       if (state.section === 'ideas') loadIdeas();
+      // On first load and back/forward, the forum reads which post to show from the address.
+      if (state.section === 'forum') hooks.forum?.show({ fromUrl: !push });
     }
     if (state.section === 'home') maybeShowRequestPop();
     else closeRequestPop(false);
@@ -544,6 +551,7 @@
     const link = e.target.closest('[data-section]');
     if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
+    if (link.dataset.section === 'forum') hooks.forum?.reset(); // the footer always lands on the post list
     showSection(link.dataset.section);
   });
 
@@ -738,6 +746,12 @@
     badge.textContent = total > 99 ? '99+' : String(total);
     $('#chat-dot').hidden = !state.chatUnseen || state.section === 'chat';
     $('#quotes-dot').hidden = !state.quotesUnseen || state.section === 'quotes';
+    // Friend requests waiting: a count on the profile picture and in its menu
+    const asks = state.friends.incoming.size;
+    for (const el of [$('#friends-badge'), $('#dd-friends-count')]) {
+      el.hidden = asks === 0;
+      el.textContent = asks > 9 ? '9+' : String(asks);
+    }
     updateTitle();
   }
 
@@ -1006,6 +1020,7 @@
     state.online = new Set(data.online);
     state.dms = new Map((data.dms || []).map((d) => [d.room, d]));
     state.blocked = new Set(data.blocked || []);
+    setFriends(data.friends);
     if (!state.greetedAs) state.greetedAs = data.me.isNew ? 'new' : 'back';
     indexMembers();
     renderMe();
@@ -1022,6 +1037,20 @@
       renderBadges();
       if (state.room && roomVisible()) loadLatest();
     }
+  });
+
+  socket.on('friends', (data) => {
+    setFriends(data);
+    renderBadges();
+    if (friendsDialog.open) renderFriends();
+    if (!els.userCard.hidden && els.userCard.dataset.user) refreshUserCardFriend(els.userCard.dataset.user);
+    hooks.forum?.friendsChanged?.();
+  });
+  socket.on('friend:notify', ({ type, userId }) => {
+    const who = member(userId).username;
+    toast(type === 'request'
+      ? `${who} sent you a friend request. Open Friends from your profile picture to answer.`
+      : `${who} accepted your friend request. You’re friends now.`);
   });
 
   socket.on('message:new', (m) => {
@@ -1211,7 +1240,8 @@
     for (const file of files) {
       const kind = IMAGE_TYPES.includes(file.type) ? 'image' : VIDEO_TYPES.includes(file.type) ? 'video' : null;
       if (!kind) { toast(`${file.name || 'That file'}: only photos and videos for now.`); continue; }
-      if (file.size > state.config.maxUploadBytes) { toast(`${file.name} is over ${fmtSize(state.config.maxUploadBytes)}.`); continue; }
+      const limit = kind === 'video' ? state.config.maxVideoBytes : state.config.maxUploadBytes;
+      if (file.size > limit) { toast(`${file.name} is over ${fmtSize(limit)}.`); continue; }
       if (state.pending.length >= max) { toast(`Up to ${max} attachments per message.`); break; }
       state.pending.push({ key: `${Date.now()}-${Math.random().toString(36).slice(2)}`, file, kind, url: URL.createObjectURL(file), uploadId: null });
     }
@@ -1553,14 +1583,140 @@
       <div class="uc-actions">${isMe
         ? `<a class="btn btn-ghost" href="/setup?back=${encodeURIComponent(sectionUrl())}">Edit profile</a>`
         : `<button class="btn btn-primary" data-message-user="${esc(m.id)}">Message</button>${state.section === 'chat' ? `<button class="btn btn-ghost" data-mention="${esc(m.username)}">Mention</button>` : ''}`}</div>
+      ${isMe ? '' : '<div class="uc-friend" id="uc-friend"></div>'}
     </div>`;
+    els.userCard.dataset.user = m.id;
+    if (!isMe) refreshUserCardFriend(m.id);
     els.userCard.hidden = false;
     placePopover(els.userCard, anchor, 'beside');
     userCardAnchor = anchor;
   }
   let userCardAnchor = null;
 
+  // ---------- friends ----------
+  const ICON_ADD_FRIEND = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20a6.5 6.5 0 0 1 11-4.7M19 14v6M16 17h6"/></svg>';
+  const ICON_FRIENDS = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20a6.5 6.5 0 0 1 13 0M16 11l2 2 4-4"/></svg>';
+
+  function setFriends(data) {
+    state.friends = {
+      friends: new Set(data?.friends || []),
+      incoming: new Set(data?.incoming || []),
+      outgoing: new Set(data?.outgoing || [])
+    };
+  }
+  const friendStatus = (id) => (state.friends.friends.has(id) ? 'friends'
+    : state.friends.incoming.has(id) ? 'incoming'
+      : state.friends.outgoing.has(id) ? 'outgoing' : 'none');
+
+  function friendAction(event, userId, done) {
+    socket.timeout(10000).emit(event, { userId }, (err, res) => {
+      if (err || res?.error) toast(res?.error || 'Couldn’t reach the server. Try again.');
+      else done?.();
+    });
+  }
+
+  // The friend row on a member card follows the current state.
+  function refreshUserCardFriend(userId) {
+    const box = $('#uc-friend');
+    if (!box) return;
+    const id = esc(userId);
+    box.innerHTML = {
+      friends: `<button class="btn btn-ghost uc-friend-btn is-friend" data-friend="remove" data-user-id="${id}" title="Remove friend">${ICON_FRIENDS}<span>Friends</span></button>`,
+      incoming: `<button class="btn btn-primary uc-friend-btn" data-friend="accept" data-user-id="${id}">${ICON_FRIENDS}<span>Accept friend request</span></button>
+                 <button class="text-link uc-friend-decline" data-friend="decline" data-user-id="${id}">Decline</button>`,
+      outgoing: `<button class="btn btn-ghost uc-friend-btn" data-friend="cancel" data-user-id="${id}" title="Cancel request">${ICON_ADD_FRIEND}<span>Request sent · Cancel</span></button>`,
+      none: `<button class="btn btn-ghost uc-friend-btn" data-friend="add" data-user-id="${id}">${ICON_ADD_FRIEND}<span>Add friend</span></button>`
+    }[friendStatus(userId)];
+  }
+
+  async function handleFriendButton(btn) {
+    const userId = btn.dataset.userId;
+    const name = member(userId).username;
+    const kind = btn.dataset.friend;
+    if (kind === 'add') return friendAction('friend:request', userId, () => toast(`Friend request sent to ${name}.`));
+    if (kind === 'accept') return friendAction('friend:accept', userId, () => toast(`You and ${name} are friends now.`));
+    if (kind === 'decline' || kind === 'cancel') return friendAction('friend:remove', userId);
+    if (kind === 'remove') {
+      const ok = await confirmAction(`Remove ${name} as a friend?`, 'You can still message each other. You can add them again any time.', 'Remove');
+      if (ok) friendAction('friend:remove', userId);
+    }
+  }
+
+  const friendsDialog = $('#friends-dialog');
+  let friendsTab = 'friends';
+
+  function friendRowHtml(id, actions) {
+    const m = member(id);
+    const lvl = levelInfo(m.level);
+    return `<li class="friend-row">
+      <button class="friend-who" type="button" data-user="${esc(m.id)}">
+        <span class="friend-avatar"><img class="avatar" src="${esc(m.avatar)}" alt="" width="40" height="40"><span class="status-dot${state.online.has(m.id) ? ' online' : ''}"></span></span>
+        <span class="friend-name"><strong>${esc(m.username)}</strong>${lvl ? `<span>${esc(lvl.icon)} ${esc(lvl.label)}</span>` : ''}</span>
+      </button>
+      <div class="friend-actions">${actions}</div>
+    </li>`;
+  }
+
+  function renderFriends() {
+    const f = state.friends;
+    const byName = (a, b) => member(a).username.localeCompare(member(b).username);
+    $('#friends-count').textContent = f.friends.size ? `(${f.friends.size})` : '';
+    $('#requests-count').textContent = f.incoming.size ? `(${f.incoming.size})` : '';
+    for (const tab of friendsDialog.querySelectorAll('[data-friends-tab]')) {
+      tab.setAttribute('aria-selected', String(tab.dataset.friendsTab === friendsTab));
+    }
+    const list = $('#friends-list');
+    let html = '';
+    let empty = '';
+    if (friendsTab === 'friends') {
+      html = [...f.friends].sort(byName).map((id) => friendRowHtml(id,
+        `<button class="btn btn-primary" type="button" data-message-user="${esc(id)}">Message</button>
+         <button class="icon-btn small" type="button" data-friend="remove" data-user-id="${esc(id)}" aria-label="Remove ${esc(member(id).username)} as a friend" title="Remove friend">
+           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`)).join('');
+      empty = 'No friends yet. Tap someone’s name or picture anywhere in the app and choose “Add friend”.';
+    } else {
+      const incoming = [...f.incoming].sort(byName).map((id) => friendRowHtml(id,
+        `<button class="btn btn-primary" type="button" data-friend="accept" data-user-id="${esc(id)}">Accept</button>
+         <button class="btn btn-ghost" type="button" data-friend="decline" data-user-id="${esc(id)}">Decline</button>`)).join('');
+      const outgoing = [...f.outgoing].sort(byName).map((id) => friendRowHtml(id,
+        `<span class="friend-pending mono">Sent</span>
+         <button class="btn btn-ghost" type="button" data-friend="cancel" data-user-id="${esc(id)}">Cancel</button>`)).join('');
+      html = (incoming ? `<li class="friends-label mono">Waiting for you</li>${incoming}` : '')
+        + (outgoing ? `<li class="friends-label mono">You sent</li>${outgoing}` : '');
+      empty = 'No friend requests right now.';
+    }
+    list.innerHTML = html;
+    $('#friends-empty').textContent = empty;
+    $('#friends-empty').hidden = Boolean(html);
+  }
+
+  function openFriends(tab) {
+    closeFloating();
+    friendsTab = tab || (state.friends.incoming.size ? 'requests' : 'friends');
+    renderFriends();
+    friendsDialog.showModal();
+  }
+  $('#open-friends').addEventListener('click', () => openFriends());
+  $('#friends-close').addEventListener('click', () => friendsDialog.close());
+  friendsDialog.addEventListener('click', (e) => {
+    if (e.target === friendsDialog) return friendsDialog.close();
+    const tab = e.target.closest('[data-friends-tab]');
+    if (tab) { friendsTab = tab.dataset.friendsTab; renderFriends(); return; }
+    const fb = e.target.closest('[data-friend]');
+    if (fb) return handleFriendButton(fb);
+    const dm = e.target.closest('[data-message-user]');
+    if (dm) {
+      friendsDialog.close();
+      showSection('messages', { dmWith: dm.dataset.messageUser });
+      return;
+    }
+    const who = e.target.closest('[data-user]');
+    if (who) { friendsDialog.close(); openUserCard(who.dataset.user, $('#profile-btn')); }
+  });
+
   els.userCard.addEventListener('click', (e) => {
+    const fb = e.target.closest('[data-friend]');
+    if (fb) { handleFriendButton(fb); return; }
     const dm = e.target.closest('[data-message-user]');
     if (dm) {
       closeFloating();
@@ -1768,4 +1924,11 @@
 
   setPanel(state.panel);
   updateSend();
+
+  // Shared with forum.js
+  window.MindsApp = {
+    socket, state, hooks, esc, member, levelInfo, levelTag, stamp, shortTime, renderText, fmtSize, toast,
+    confirmAction, openUserCard, openLightbox, closeFloating, showSection, friendStatus, updateTitle,
+    IMAGE_TYPES, VIDEO_TYPES
+  };
 })();
