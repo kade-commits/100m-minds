@@ -81,6 +81,7 @@
   const levelInfo = (id) => state.config.levels.find((l) => l.id === id);
   const levelText = (id) => { const l = levelInfo(id); return l ? `${l.icon} ${l.label}` : ''; };
   const levelTag = (id) => { const l = levelInfo(id); return l ? `<span class="level-tag" title="${esc(l.hint)}">${esc(l.icon)} ${esc(l.label)}</span>` : ''; };
+  const adminTag = (u) => (u?.isAdmin ? '<span class="admin-tag" title="Runs $100M Minds">Admin</span>' : '');
 
   const timeFmt = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' });
   const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -245,7 +246,7 @@
       ? `<span class="msg-gutter">${timeFmt.format(m.createdAt)}</span>`
       : `<img class="avatar" src="${esc(author.avatar)}" alt="" width="40" height="40" data-user="${esc(author.id)}">`;
     const meta = grouped ? '' : `<div class="msg-meta"><button class="msg-author" data-user="${esc(author.id)}">${esc(author.username)}</button>
-      ${levelTag(author.level)}<time class="msg-time" datetime="${new Date(m.createdAt).toISOString()}">${stamp(m.createdAt)}</time></div>`;
+      ${adminTag(author)}${levelTag(author.level)}<time class="msg-time" datetime="${new Date(m.createdAt).toISOString()}">${stamp(m.createdAt)}</time></div>`;
     const text = m.text ? `<div class="msg-text${isJumbo(m.text) ? ' jumbo' : ''}">${renderText(m.text)}</div>` : '';
 
     el.innerHTML = `${left}<div class="msg-body">${meta}${text}${attachmentsHtml(m)}${youtubeHtml(m.text)}
@@ -358,7 +359,7 @@
   function renderMe() {
     const me = state.me;
     for (const img of [$('#me-avatar'), $('#me-avatar-lg')]) img.src = me.avatar;
-    $('#me-username').textContent = me.username;
+    $('#me-username').innerHTML = esc(me.username) + adminTag(me);
     $('#me-level').textContent = levelText(me.level) || 'No level picked yet';
   }
 
@@ -366,7 +367,7 @@
     const li = document.createElement('li');
     li.innerHTML = `<button class="member" data-user="${esc(m.id)}">
       <span class="member-avatar"><img class="avatar" src="${esc(m.avatar)}" alt="" width="34" height="34"><span class="status-dot${isOnline ? ' online' : ''}"></span></span>
-      <span class="member-info"><span class="member-name">${esc(m.username)}${m.id === state.me.id ? '<span class="you">you</span>' : ''}</span>
+      <span class="member-info"><span class="member-name"><span class="name-text">${esc(m.username)}</span>${adminTag(m)}${m.id === state.me.id ? '<span class="you">you</span>' : ''}</span>
       ${m.level ? `<span class="member-level">${esc(levelText(m.level))}</span>` : ''}</span></button>`;
     return li;
   }
@@ -419,7 +420,7 @@
       avatar.hidden = false;
       avatar.src = u.avatar;
       name.textContent = u.username;
-      $('#room-level').innerHTML = levelTag(u.level);
+      $('#room-level').innerHTML = adminTag(u) + levelTag(u.level);
       welcomeIcon.innerHTML = `<img class="avatar" src="${esc(u.avatar)}" alt="" width="68" height="68">`;
       $('#room-welcome h2').textContent = u.username;
       $('#welcome-topic').textContent = `This is the start of your private conversation with ${u.username}. Only the two of you can see it.`;
@@ -639,7 +640,7 @@
       <div class="idea-main">
         <p class="idea-text">${esc(idea.text)}</p>
         <div class="idea-meta">
-          <button class="quote-by" type="button" data-user="${esc(by.id)}"><img class="avatar" src="${esc(by.avatar)}" alt="" width="20" height="20"><strong>${esc(by.username)}</strong></button>
+          <button class="quote-by" type="button" data-user="${esc(by.id)}"><img class="avatar" src="${esc(by.avatar)}" alt="" width="20" height="20"><strong>${esc(by.username)}</strong></button>${adminTag(by)}
           ${lvl ? `<span title="${esc(lvl.label)}">${esc(lvl.icon)}</span>` : ''}
           <span>· ${shortTime(idea.createdAt)}</span>
           ${idea.userId === state.me.id ? `<button class="idea-delete" type="button" data-delete-idea="${idea.id}">Delete</button>` : ''}
@@ -770,7 +771,7 @@
       <div class="quote-author mono">— ${esc(author)}</div>
       <div class="quote-foot">
         <button class="quote-by" type="button" data-user="${esc(by.id)}" title="Added by ${esc(by.username)}">
-          <img class="avatar" src="${esc(by.avatar)}" alt="" width="22" height="22"><strong>${esc(by.username)}</strong>
+          <img class="avatar" src="${esc(by.avatar)}" alt="" width="22" height="22"><strong>${esc(by.username)}</strong>${adminTag(by)}
         </button>
         <span class="quote-time">· ${shortTime(qt.createdAt)}</span>
         <button class="quote-like" type="button" data-like="${qt.id}" aria-pressed="${qt.liked}" aria-label="${qt.liked ? 'Remove fire' : 'This motivated me'}" title="This motivated me">
@@ -904,7 +905,7 @@
     const current = state.section === 'messages' && state.room === d.room;
     return `<li><button class="dm-item${d.unread ? ' unread' : ''}" data-dm="${esc(d.room)}" aria-current="${current}">
       <span class="member-avatar"><img class="avatar" src="${esc(u.avatar)}" alt="" width="38" height="38"><span class="status-dot${state.online.has(u.id) ? ' online' : ''}"></span></span>
-      <span class="dm-main"><span class="dm-top"><span class="dm-name">${esc(u.username)}</span><span class="dm-time">${shortTime(d.last.createdAt)}</span></span>
+      <span class="dm-main"><span class="dm-top"><span class="dm-name"><span class="name-text">${esc(u.username)}</span>${adminTag(u)}</span><span class="dm-time">${shortTime(d.last.createdAt)}</span></span>
       <span class="dm-preview">${esc(dmPreview(d.last))}</span></span>
       ${d.unread ? `<span class="dm-count">${d.unread > 99 ? '99+' : d.unread}</span>` : ''}</button></li>`;
   }
@@ -954,7 +955,7 @@
       .sort((a, b) => (state.online.has(b.id) - state.online.has(a.id)) || a.username.localeCompare(b.username));
     $('#dm-picker-list').innerHTML = people.length ? people.map((m) => `<li><button class="dm-pick" data-pick="${esc(m.id)}">
       <span class="member-avatar"><img class="avatar" src="${esc(m.avatar)}" alt="" width="36" height="36"><span class="status-dot${state.online.has(m.id) ? ' online' : ''}"></span></span>
-      <span class="member-info"><span class="member-name">${esc(m.username)}</span>${m.level ? `<span class="member-level">${esc(levelText(m.level))}</span>` : ''}</span>
+      <span class="member-info"><span class="member-name"><span class="name-text">${esc(m.username)}</span>${adminTag(m)}</span>${m.level ? `<span class="member-level">${esc(levelText(m.level))}</span>` : ''}</span>
     </button></li>`).join('') : `<li class="dm-pick-empty">${q ? 'No members match that.' : 'No other members yet. Invite a friend!'}</li>`;
   }
   function openDmPicker() {
@@ -1583,7 +1584,7 @@
     const since = new Date(m.joinedAt).toLocaleDateString([], { month: 'long', year: 'numeric' });
     els.userCard.innerHTML = `<div class="uc-banner"></div><div class="uc-body">
       <div class="uc-avatar"><img class="avatar" src="${esc(m.avatar)}" alt="" width="84" height="84"><span class="status-dot${state.online.has(m.id) ? ' online' : ''}"></span></div>
-      <div class="uc-name">${esc(m.username)}</div>
+      <div class="uc-name">${esc(m.username)}${adminTag(m)}</div>
       ${levelInfo(m.level) ? `<div class="uc-level"><span class="mono">Entrepreneur level</span><strong>${esc(levelText(m.level))}</strong><span class="uc-level-hint">${esc(levelInfo(m.level).hint)}</span></div>` : ''}
       <div class="uc-meta mono">Member since ${esc(since)}${state.online.has(m.id) ? ' · Online' : ''}</div>
       <div class="uc-actions">${isMe
@@ -1657,7 +1658,7 @@
     return `<li class="friend-row">
       <button class="friend-who" type="button" data-user="${esc(m.id)}">
         <span class="friend-avatar"><img class="avatar" src="${esc(m.avatar)}" alt="" width="40" height="40"><span class="status-dot${state.online.has(m.id) ? ' online' : ''}"></span></span>
-        <span class="friend-name"><strong>${esc(m.username)}</strong>${lvl ? `<span>${esc(lvl.icon)} ${esc(lvl.label)}</span>` : ''}</span>
+        <span class="friend-name"><strong><span class="name-text">${esc(m.username)}</span>${adminTag(m)}</strong>${lvl ? `<span>${esc(lvl.icon)} ${esc(lvl.label)}</span>` : ''}</span>
       </button>
       <div class="friend-actions">${actions}</div>
     </li>`;
@@ -1933,7 +1934,7 @@
 
   // Shared with forum.js
   window.MindsApp = {
-    socket, state, hooks, esc, member, levelInfo, levelTag, stamp, shortTime, renderText, fmtSize, toast,
+    socket, state, hooks, esc, member, levelInfo, levelTag, adminTag, stamp, shortTime, renderText, fmtSize, toast,
     confirmAction, openUserCard, openLightbox, closeFloating, showSection, friendStatus, updateTitle,
     IMAGE_TYPES, VIDEO_TYPES
   };

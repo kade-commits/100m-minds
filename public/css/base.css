@@ -168,6 +168,19 @@ a { color: inherit; }
   font: 500 11px/1 var(--font-ui); color: var(--text-2); white-space: nowrap;
 }
 
+/* ---------- "Admin" tag next to the people who run the community ---------- */
+.admin-tag {
+  display: inline-flex; align-items: center; align-self: center; flex: none;
+  height: 18px; margin-left: 6px; padding: 0 6px; border-radius: 4px;
+  background: var(--accent-soft); border: 1px solid rgba(255, 59, 59, 0.35); color: var(--accent);
+  font: 600 9.5px/1 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase;
+  vertical-align: middle; white-space: nowrap;
+}
+.msg-meta .admin-tag, .f-meta .admin-tag, .c-meta .admin-tag, .topbar-room .admin-tag { margin-left: 0; }
+/* In tight lists a long name shortens with "…" but the tag stays visible */
+.member-name, .dm-name, .friend-name strong { display: flex; align-items: center; min-width: 0; }
+.name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* ---------- live dot ---------- */
 .live-dot {
   width: 8px; height: 8px; border-radius: 50%; background: var(--ok);

@@ -55,7 +55,7 @@
     const by = member(userId);
     return `<button class="f-by" type="button" data-user="${esc(by.id || '')}">
         <img class="avatar" src="${esc(by.avatar)}" alt="" width="22" height="22"><strong>${esc(by.username)}</strong></button>
-      ${levelIcon(by.level)}${friendChip(by.id)}${extra}<span class="f-dot" aria-hidden="true">·</span>${timeHtml(ts)}`;
+      ${A.adminTag(by)}${levelIcon(by.level)}${friendChip(by.id)}${extra}<span class="f-dot" aria-hidden="true">·</span>${timeHtml(ts)}`;
   }
 
   // All of a post's or comment's photos and videos.
