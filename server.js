@@ -172,12 +172,18 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+// Each version of the site gets new addresses for its code and styles (…/chat.js?v=…), so browsers
+// fetch the new files straight after an update instead of running an older copy for up to an hour.
+// Railway passes the commit being deployed; elsewhere the server's start time does the same job.
+const ASSET_VERSION = (process.env.RAILWAY_GIT_COMMIT_SHA || '').slice(0, 10) || Date.now().toString(36);
+
 function render(file) {
   return fs.readFileSync(path.join(VIEWS, file), 'utf8')
     .replaceAll('{{APP_NAME}}', () => escapeHtml(config.appName))
     .replaceAll('{{TAGLINE}}', () => escapeHtml(config.tagline))
     .replaceAll('{{AGE_MIN}}', String(config.ageMin))
-    .replaceAll('{{AGE_MAX}}', String(config.ageMax));
+    .replaceAll('{{AGE_MAX}}', String(config.ageMax))
+    .replace(/((?:src|href)=")(\/(?:css|js)\/[\w.-]+\.(?:css|js))(")/g, `$1$2?v=${ASSET_VERSION}$3`);
 }
 
 function usernameProblem(username, selfId) {
@@ -213,6 +219,8 @@ function clientIp(req) {
   return real ? real.trim() : req.ip;
 }
 app.use((req, res, next) => {
+  // Pages (not files) are always re-checked, so they point at the newest code and styles.
+  if (req.method === 'GET' && !path.extname(req.path)) res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('X-Frame-Options', 'DENY');
