@@ -9,7 +9,10 @@ const multer = require('multer');
 const { Server } = require('socket.io');
 
 const config = require('./config');
-const { q, shapeMessage, shapeQuote, shapeIdea, shapePost, shapeComment, friendState, publicUser } = require('./lib/db');
+const {
+  q, shapeMessage, shapeQuote, shapeIdea, shapePost, shapeComment, friendState, publicUser,
+  isAdminUser, adminAccountIds, adminNameReserved
+} = require('./lib/db');
 const { videoSeconds } = require('./lib/media');
 const webpush = require('web-push');
 
@@ -97,8 +100,8 @@ const voteLimit = limiter(60, 60_000);
 const postLimit = limiter(5, 10 * 60_000);
 const commentLimit = limiter(15, 60_000);
 const friendLimit = limiter(40, 60 * 60_000);
-const isAdmin = (user) => Boolean(user?.username) &&
-  (config.admins || []).some((name) => name.toLowerCase() === user.username.toLowerCase());
+// Admins: listed by name in ADMINS, then remembered by account so renaming keeps admin (see lib/db.js).
+const isAdmin = (user) => Boolean(user?.username) && isAdminUser(user);
 
 function ageOn(dob, now = new Date()) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob);
@@ -130,7 +133,7 @@ function adminRow(r) {
     posts: r.posts, comments: r.comments, messages: r.messages, friends: r.friends
   };
 }
-const adminIds = () => (config.admins || []).map((name) => q.userByUsername.get(name)?.id).filter(Boolean);
+const adminIds = adminAccountIds;
 
 // Push keys are made once and kept with the database, so they survive restarts and redeploys.
 const vapid = (() => {
@@ -180,6 +183,7 @@ function render(file) {
 function usernameProblem(username, selfId) {
   if (!USERNAME_RE.test(username)) return '3–20 characters: letters, numbers, _ or .';
   if (RESERVED.has(username.toLowerCase())) return 'That username is reserved.';
+  if (adminNameReserved(username, selfId)) return 'That username is reserved.';
   const taken = q.userByUsername.get(username);
   if (taken && taken.id !== selfId) return 'That username is taken.';
   return null;
@@ -968,6 +972,7 @@ io.on('connection', (socket) => {
 });
 
 q.purgeSessions.run(Date.now());
+adminAccountIds(); // remember which account each name in ADMINS belongs to, before anyone renames
 server.listen(config.port, () => {
   console.log(`\n  ${config.appName} is running`);
   console.log(`  Local:   http://localhost:${config.port}`);
