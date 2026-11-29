@@ -177,12 +177,16 @@ function escapeHtml(s) {
 // Railway passes the commit being deployed; elsewhere the server's start time does the same job.
 const ASSET_VERSION = (process.env.RAILWAY_GIT_COMMIT_SHA || '').slice(0, 10) || Date.now().toString(36);
 
+// The site's real address, e.g. https://www.100mminds.com, used to tell search engines which copy is the original.
+const SITE_URL = config.siteUrl.replace(/\/+$/, '');
+
 function render(file) {
   return fs.readFileSync(path.join(VIEWS, file), 'utf8')
     .replaceAll('{{APP_NAME}}', () => escapeHtml(config.appName))
     .replaceAll('{{TAGLINE}}', () => escapeHtml(config.tagline))
     .replaceAll('{{AGE_MIN}}', String(config.ageMin))
     .replaceAll('{{AGE_MAX}}', String(config.ageMax))
+    .replaceAll('{{SITE_URL}}', () => escapeHtml(SITE_URL))
     .replace(/((?:src|href)=")(\/(?:css|js)\/[\w.-]+\.(?:css|js))(")/g, `$1$2?v=${ASSET_VERSION}$3`);
 }
 
@@ -221,6 +225,9 @@ function clientIp(req) {
 app.use((req, res, next) => {
   // Pages (not files) are always re-checked, so they point at the newest code and styles.
   if (req.method === 'GET' && !path.extname(req.path)) res.setHeader('Cache-Control', 'no-cache');
+  // The host's own address (…up.railway.app) serves the same site; keep it out of search results
+  // so Google lists www.100mminds.com instead.
+  if (/\.up\.railway\.app$/i.test(req.get('host') || '')) res.setHeader('X-Robots-Tag', 'noindex');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('X-Frame-Options', 'DENY');
@@ -333,6 +340,25 @@ app.get('/requests', (req, res) => {
   res.type('html').send(render('requests.html')
     .replace('{{COUNT}}', () => `${count} idea${count === 1 ? '' : 's'}`)
     .replace('{{ROWS}}', () => rows || '<li class="req-empty">No requests yet.</li>'));
+});
+
+// For search engines: which pages to read, and the list of public pages.
+// Members' pages need a login, so there's nothing there for a search engine to see.
+app.get('/robots.txt', (req, res) => {
+  res.type('text').send([
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /api/',
+    'Disallow: /uploads/',
+    ...['/setup', '/home', '/chat', '/messages', '/quotes', '/learn', '/ideas', '/forum'].map((p) => `Disallow: ${p}`),
+    '',
+    `Sitemap: ${SITE_URL}/sitemap.xml`,
+    ''
+  ].join('\n'));
+});
+app.get('/sitemap.xml', (req, res) => {
+  const urls = ['/', '/about'].map((p) => `  <url><loc>${escapeHtml(SITE_URL + p)}</loc></url>`).join('\n');
+  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
 });
 
 app.use(express.static(PUBLIC, { index: false, maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0 }));
