@@ -289,6 +289,11 @@ app.use('/uploads', (req, res, next) => (req.user ? next() : res.status(401).end
 
 // ---------- pages ----------
 app.get('/', (req, res) => res.type('html').send(render('index.html')));
+// About the community: why it exists, what it stands for, what's inside, who it's for.
+app.get('/about', (req, res) => {
+  const levels = config.levels.map((l) => `<li title="${escapeHtml(l.hint)}"><span aria-hidden="true">${escapeHtml(l.icon)}</span>${escapeHtml(l.label)}</li>`).join('');
+  res.type('html').send(render('about.html').replace('{{LEVELS}}', () => levels));
+});
 app.get('/setup', (req, res) => {
   if (!req.user) return res.redirect('/?login=1');
   res.type('html').send(render('setup.html'));

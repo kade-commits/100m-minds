@@ -201,6 +201,8 @@
   // ---------- start ----------
   fetch('/api/me').then((r) => r.json()).then(({ user }) => {
     setSignedIn(user || null);
-    if (!user && new URLSearchParams(location.search).has('login')) openDialog('login');
+    const params = new URLSearchParams(location.search);
+    if (!user && params.has('login')) openDialog('login');
+    else if (!user && params.has('join')) openDialog('signup'); // "Join the club" on the About page
   }).catch(() => setSignedIn(null));
 })();

@@ -42,7 +42,8 @@
   text-shadow: 0 0 6px #000, 0 0 2px #000;
 }
 .corner-tl { top: 24px; left: 28px; }
-.corner-tr { top: 18px; right: 22px; }
+.corner-tr { top: 18px; right: 22px; display: flex; gap: 8px; }
+.corner-about { text-decoration: none; text-shadow: none; }
 .corner-bl { bottom: 26px; left: 28px; }
 .corner-br { bottom: 26px; right: 28px; text-align: right; }
 .corner-link {
@@ -100,6 +101,7 @@
   text-shadow: 0 0 10px #000, 0 0 3px #000;
   opacity: 0; animation: fade-up 1s var(--ease-out) 1.05s forwards;
 }
+.tagline span { display: inline-block; } /* when it wraps, it breaks at the comma */
 
 .enter-btn {
   display: inline-flex; align-items: center; gap: 10px;
@@ -185,7 +187,7 @@
   .wordmark { flex-direction: column; gap: 14px; font-size: clamp(26px, 8.6vw, 44px); }
   .wordmark-logo { width: 64px; height: 64px; }
   .wordmark-text::before { top: -0.7em; bottom: -0.7em; }
-  .tagline { max-width: 26em; line-height: 1.9; letter-spacing: 0.26em; }
+  .tagline { line-height: 1.9; letter-spacing: 0.26em; }
   .corner-bl, .corner-br { display: none; }
   .corner-tl { top: 20px; left: 20px; }
   .corner-tr { top: 14px; right: 14px; }
@@ -200,6 +202,7 @@
 }
 @media (max-width: 350px) {
   .pill-bar, .pill-sep { display: none; }
+  .tagline { letter-spacing: 0.16em; }
 }
 
 @media (prefers-reduced-motion: reduce) {

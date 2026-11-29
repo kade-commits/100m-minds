@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About · {{APP_NAME}}</title>
+  <meta name="description" content="Why {{APP_NAME}} exists: an exclusive community for entrepreneurs aged {{AGE_MIN}}–{{AGE_MAX}}, where like minds share what actually works.">
+  <link rel="icon" href="/brand/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0b0b0c">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400;500&family=Orbitron:wght@600;700&display=swap">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/about.css">
+</head>
+<body class="about">
+  <div class="about-sky" aria-hidden="true"></div>
+
+  <header class="about-top">
+    <a class="brand" href="/"><img class="brand-mark" src="/brand/logo.png" alt="" width="30" height="30"><span>{{APP_NAME}}</span></a>
+    <nav class="about-nav" aria-label="Account">
+      <a class="about-link mono" href="/?login=1" id="top-login">Log in</a>
+      <a class="about-join mono" href="/?join=1" id="top-join"><i aria-hidden="true"></i><span>Join the club</span></a>
+    </nav>
+  </header>
+
+  <main class="about-main">
+    <!-- The landing page's red light streak, running down the page as you read -->
+    <div class="spine" aria-hidden="true"><i class="spine-fill" id="spine-fill"></i></div>
+
+    <section class="about-hero" aria-labelledby="about-title">
+      <p class="hero-mark mono" aria-hidden="true">№ 002 / About</p>
+      <h1 id="about-title"><span>Building early is lonely.</span> <span>It doesn’t have to be.</span></h1>
+      <p class="lead">{{APP_NAME}} is an exclusive community for entrepreneurs aged <span class="nw">{{AGE_MIN}}–{{AGE_MAX}}</span>: a place where like minds share what actually works, from the first sale to the first hire.</p>
+    </section>
+
+    <section class="about-block" aria-labelledby="why-title">
+      <h2 id="why-title">Why it exists</h2>
+      <p>Most entrepreneurs start with nothing: no money, no contacts and nobody to ask. Start young and you usually start alone, too. Friends don’t get why you’re up late fixing a product page, family wants to know when you’ll get a real job, and most of the advice online comes from people selling a course.</p>
+      <p>That’s why the people around you matter so much. Building alongside like-minded people is one of the most important things you can do: they keep you going, share what they’ve learned and open doors you couldn’t open alone. Your first customer, partner or mentor often comes from someone you know.</p>
+      <p>{{APP_NAME}} gives you that network early. It puts you in one place with people your age who are doing the same thing. Ask the question you’d feel silly asking anywhere else, and get an answer from someone who dealt with it last month.</p>
+      <p>The name is the ambition, not the entry requirement. You don’t need a business yet. You need to be building, or about to.</p>
+    </section>
+
+    <section class="about-block" aria-labelledby="values-title">
+      <h2 id="values-title">What we stand for</h2>
+      <dl class="values">
+        <div>
+          <dt>Share what actually works</dt>
+          <dd>Numbers, screenshots, the things that failed. Real lessons beat motivation posts.</dd>
+        </div>
+        <div>
+          <dt>Everyone starts somewhere</dt>
+          <dd>A first sale gets the same respect here as a first hire.</dd>
+        </div>
+        <div>
+          <dt>Build loud or build quiet</dt>
+          <dd>Some members share everything. Some work in silence and let the results talk later. Both belong.</dd>
+        </div>
+        <div>
+          <dt>Keep it clean</dt>
+          <dd>No spam, no scams, and no messages asking for money.</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="about-block" aria-labelledby="inside-title">
+      <h2 id="inside-title">Inside the club</h2>
+      <ul class="inside">
+        <li>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5Z"/><path d="m9 11 3-3 3 3"/></svg>
+          <div><strong>Forum</strong><span>Ask questions, share wins and upvote the answers that helped. Photos and short videos welcome.</span></div>
+        </li>
+        <li>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 12a8 8 0 0 1-11.7 7.1L3.5 20.5l1.4-5.1A8 8 0 1 1 20.5 12Z"/></svg>
+          <div><strong>Chat</strong><span>Talk in real time with everyone in #general.</span></div>
+        </li>
+        <li>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5Z"/></svg>
+          <div><strong>Messages and friends</strong><span>Private conversations, and a friends list so you can find your people again.</span></div>
+        </li>
+        <li>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18v-5.5C4 8.4 6 6 9.5 5.5M4 13h4.5a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 17ZM14 18v-5.5c0-4.1 2-6.5 5.5-7M14 13h4.5a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 14 17Z"/></svg>
+          <div><strong>Quotes</strong><span>Words members share to keep each other going on the hard days.</span></div>
+        </li>
+        <li class="soon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 9 12 4.5 21.5 9 12 13.5Z"/><path d="M6.5 11v4.5c0 1.4 2.5 3 5.5 3s5.5-1.6 5.5-3V11"/></svg>
+          <div><strong>Learn <em>Coming soon</em></strong><span>Lessons and live Q&amp;As from founders who’ve already built what you’re building.</span></div>
+        </li>
+      </ul>
+    </section>
+
+    <section class="about-block" aria-labelledby="who-title">
+      <h2 id="who-title">Who it’s for</h2>
+      <p>Anyone aged <span class="nw">{{AGE_MIN}}–{{AGE_MAX}}</span> who’s building something, or about to. When you join you pick the level that fits you best. It shows next to your name, and you change it as you grow.</p>
+      <ul class="levels">{{LEVELS}}</ul>
+    </section>
+
+    <section class="about-block" aria-labelledby="rules-title">
+      <h2 id="rules-title">House rules</h2>
+      <ol class="rules">
+        <li>Be kind. Everyone starts somewhere.</li>
+        <li>Share real numbers and real lessons.</li>
+        <li>No spam, scams or messages asking for money.</li>
+      </ol>
+    </section>
+
+    <section class="about-end" aria-labelledby="end-title">
+      <h2 id="end-title">The first 100 members join free.</h2>
+      <p class="spots" id="spots" hidden><span class="spots-bar" aria-hidden="true"><i id="spots-fill"></i></span><span id="spots-text"></span></p>
+      <div class="end-actions">
+        <a class="end-btn mono" href="/?join=1" id="end-join"><i aria-hidden="true"></i><span>Join the club</span></a>
+        <a class="about-link mono" href="/?login=1" id="end-login">Already a member? Log in</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="about-foot mono">
+    <span>{{APP_NAME}}</span>
+    <span>Est. 2026</span>
+    <a href="/">Back to the start</a>
+  </footer>
+
+  <script src="/js/about.js"></script>
+</body>
+</html>
