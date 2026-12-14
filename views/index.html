@@ -130,7 +130,10 @@
           <input class="input" id="li-email" name="email" type="email" autocomplete="email" placeholder="you@email.com" required>
         </div>
         <div class="field">
-          <label for="li-password">Password</label>
+          <div class="label-row">
+            <label for="li-password">Password</label>
+            <button type="button" class="text-btn forgot-btn" data-show="forgot">Forgot password?</button>
+          </div>
           <div class="input-wrap">
             <input class="input" id="li-password" name="password" type="password" autocomplete="current-password" required>
             <button class="input-btn" type="button" data-toggle-password="li-password" aria-label="Show password">
@@ -144,6 +147,35 @@
         </button>
       </form>
       <p class="switch">New here? <button type="button" class="text-btn" data-show="signup">Create an account</button></p>
+    </div>
+
+    <!-- Forgot password: ask for a reset link -->
+    <div class="card-pane" id="pane-forgot" hidden>
+      <div class="card-head">
+        <h2>Reset your password</h2>
+        <p>Enter the email you joined with and we’ll get you a link to set a new password.</p>
+      </div>
+      <form id="forgot-form" novalidate>
+        <div class="field">
+          <label for="fp-email">Email</label>
+          <input class="input" id="fp-email" name="email" type="email" autocomplete="email" placeholder="you@email.com" required>
+          <span class="error" id="fp-email-err"></span>
+        </div>
+        <p class="form-error" id="fp-error" role="alert"></p>
+        <button class="btn btn-primary btn-block" type="submit" id="fp-submit">
+          <span class="roll"><span data-text="Get a reset link">Get a reset link</span></span>
+        </button>
+      </form>
+      <p class="switch">Remembered it? <button type="button" class="text-btn" data-show="login">Back to log in</button></p>
+    </div>
+
+    <!-- Forgot password: what happens next -->
+    <div class="card-pane" id="pane-sent" hidden>
+      <div class="card-head">
+        <h2 id="sent-title">Check your email</h2>
+        <p id="sent-text" role="status"></p>
+      </div>
+      <button class="btn btn-ghost btn-block" type="button" data-show="login">Back to log in</button>
     </div>
   </dialog>
 

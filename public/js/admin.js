@@ -181,7 +181,9 @@
       ? `<img class="avatar" src="${esc(m.avatar)}" alt="" width="34" height="34" loading="lazy">`
       : `<span class="placeholder" aria-hidden="true">${initial}</span>`;
     const title = m.profileDone ? `@${esc(m.username)}` : esc(m.name);
-    const sub = m.profileDone ? esc(m.name) : '<span class="chip-setup">Setting up profile</span>';
+    const asked = m.resetRequestedAt
+      ? ` <span class="chip-reset" title="Asked ${esc(dateTime(m.resetRequestedAt))}">Needs a new password</span>` : '';
+    const sub = (m.profileDone ? esc(m.name) : '<span class="chip-setup">Setting up profile</span>') + asked;
     return `<tr data-id="${esc(m.id)}">
       <td class="c-who"><div class="m-who"><span class="m-avatar">${avatar}${online ? '<i class="dot" title="Online now"></i>' : ''}</span>
         <span class="m-names"><strong>${title}</strong><span>${sub}</span></span></div></td>
@@ -191,6 +193,7 @@
       <td class="m-time" data-label="Joined" title="${esc(dateTime(m.joinedAt))}">${ago(m.joinedAt)}<small>${esc(new Date(m.joinedAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }))}</small></td>
       <td class="${online ? 'm-online' : 'm-time'}" data-label="Last active"${m.lastSeenAt && !online ? ` title="${esc(dateTime(m.lastSeenAt))}"` : ''}>${online ? 'Online now' : ago(m.lastSeenAt)}</td>
       <td class="m-activity" data-label="Activity">${activityText(m)}</td>
+      <td class="c-actions" data-label="Password"><button class="btn ${m.resetRequestedAt ? 'btn-primary' : 'btn-ghost'} btn-xs" type="button" data-reset="${esc(m.id)}">Reset link</button></td>
     </tr>`;
   }
 
@@ -233,6 +236,54 @@
     });
   }
 
+  // ---------------------------------------------------------------- password reset links
+  const resetDialog = $('#reset-dialog');
+  $('#members-body').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-reset]');
+    if (!btn) return;
+    const m = state.members.find((x) => x.id === btn.dataset.reset);
+    if (!m) return;
+    btn.disabled = true;
+    let res, data;
+    try {
+      res = await fetch('/api/admin/reset-link', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: m.id })
+      });
+      data = await res.json().catch(() => ({}));
+    } catch {
+      data = { error: 'Can’t reach the server. Try again.' };
+    }
+    btn.disabled = false;
+    if (!res?.ok) return toast(data.error || 'Couldn’t make a link. Try again.');
+
+    const first = m.name.split(' ')[0];
+    const who = m.profileDone ? `@${m.username}` : m.name;
+    $('#reset-title').textContent = `Reset link for ${who}`;
+    $('#reset-text').textContent = `Send it to ${first} at ${m.email}. It works once, for the next ${data.hours} hours, `
+      + 'and logs them out everywhere else when they use it. Anyone with the link can set the password, so send it only to them.';
+    $('#reset-link').value = data.link;
+    const subject = 'Set a new password for $100M Minds';
+    const body = `Hi ${first},\n\nHere’s your link to set a new password for $100M Minds:\n\n${data.link}\n\n`
+      + `It works once, for the next ${data.hours} hours.\n`;
+    $('#reset-email').href = `mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    $('#reset-copy').textContent = 'Copy link';
+    resetDialog.showModal();
+    $('#reset-link').select();
+  });
+  $('#reset-copy').addEventListener('click', async () => {
+    const input = $('#reset-link');
+    try {
+      await navigator.clipboard.writeText(input.value);
+    } catch {
+      input.select();
+      document.execCommand('copy');
+    }
+    $('#reset-copy').textContent = 'Copied';
+  });
+  $('#reset-done').addEventListener('click', () => resetDialog.close());
+  resetDialog.addEventListener('click', (e) => { if (e.target === resetDialog) resetDialog.close(); });
+  resetDialog.addEventListener('close', () => { $('#reset-link').value = ''; }); // don't leave the link lying around
+
   // ---------------------------------------------------------------- data + live updates
   async function load() {
     const res = await fetch('/api/admin/overview');
@@ -252,7 +303,10 @@
     $('#live-status').textContent = on ? 'Live · new signups appear here instantly' : 'Reconnecting…';
   };
   socket.on('connect', () => { setLive(true); load(); });
-  socket.on('disconnect', () => setLive(false));
+  socket.on('disconnect', (reason) => {
+    setLive(false);
+    if (reason === 'io server disconnect') socket.connect(); // logged out elsewhere: reconnecting finds out
+  });
   socket.on('connect_error', (err) => { if (err?.message === 'unauthorized') location.href = '/?login=1'; else setLive(false); });
 
   socket.on('admin:signup', (m) => {

@@ -180,6 +180,9 @@
   text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.3); text-underline-offset: 3px;
 }
 .text-btn:hover { text-decoration-color: var(--accent); }
+.forgot-btn { font-size: 13px; color: var(--text-2); }
+.forgot-btn:hover { color: var(--text); }
+#pane-sent .btn { --h: 46px; }
 
 /* ---------- small screens ---------- */
 @media (max-width: 640px) {

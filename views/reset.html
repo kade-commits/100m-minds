@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Set a new password · {{APP_NAME}}</title>
+  <link rel="icon" href="/brand/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+  <meta name="theme-color" content="#0b0b0c">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400;500&family=Orbitron:wght@600;700&display=swap">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/reset.css">
+</head>
+<body class="reset-page">
+  <div class="reset-sky" aria-hidden="true"></div>
+
+  <header class="reset-top">
+    <a class="brand" href="/"><img class="brand-mark" src="/brand/logo.png" alt="" width="30" height="30"><span>{{APP_NAME}}</span></a>
+  </header>
+
+  <main class="reset-main">
+    <section class="reset-card" id="reset-card" data-state="{{STATE}}">
+      <!-- A working link: pick the new password -->
+      <div class="reset-pane" id="pane-new" hidden>
+        <h1>Set a new password</h1>
+        <p>For <strong>{{WHO}}</strong>. Once it’s saved, you’ll be logged out on every other device.</p>
+        <form id="reset-form" novalidate>
+          <input type="text" name="username" autocomplete="username" value="{{EMAIL}}" hidden>
+          <div class="field">
+            <label for="rp-password">New password</label>
+            <div class="input-wrap">
+              <input class="input" id="rp-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="200" required aria-describedby="rp-hint rp-password-err">
+              <button class="input-btn" type="button" data-toggle-password="rp-password" aria-label="Show password">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+            <span class="hint" id="rp-hint">At least 8 characters.</span>
+            <span class="error" id="rp-password-err"></span>
+          </div>
+          <p class="form-error" id="rp-error" role="alert"></p>
+          <button class="btn btn-primary btn-block" type="submit" id="rp-submit">
+            <span class="roll"><span data-text="Save new password">Save new password</span></span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Used, expired or mistyped link -->
+      <div class="reset-pane" id="pane-expired" hidden>
+        <h1>This link has expired</h1>
+        <p>Reset links work once, for a limited time. Ask for a new one and use it straight away.</p>
+        <a class="btn btn-primary btn-block" href="/?forgot=1">Get a new link</a>
+        <p class="reset-alt"><a href="/?login=1">Remembered it? Log in</a></p>
+      </div>
+
+      <!-- Saved -->
+      <div class="reset-pane" id="pane-done" hidden>
+        <h1>Password saved</h1>
+        <p role="status">You’re logged in with your new password. Taking you to the club…</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/reset.js"></script>
+</body>
+</html>

@@ -14,6 +14,7 @@ const {
   isAdminUser, adminAccountIds, adminNameReserved
 } = require('./lib/db');
 const { videoSeconds } = require('./lib/media');
+const { sendMail, mailEnabled } = require('./lib/mail');
 const webpush = require('web-push');
 
 const app = express();
@@ -54,6 +55,22 @@ async function hashPassword(password, salt) {
   return (await scrypt(password, salt, 64)).toString('hex');
 }
 const hashToken = (t) => crypto.createHash('sha256').update(t).digest('hex');
+
+function passwordProblem(password) {
+  if (password.length < 8) return 'Use at least 8 characters.';
+  if (password.length > 200) return 'That password is too long.';
+  return null;
+}
+// Hashes even when there's no such user, so timing doesn't reveal which emails have accounts.
+async function passwordMatches(user, password) {
+  const hash = await hashPassword(password, user ? user.salt : 'no-such-user');
+  return Boolean(user) && crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(user.password_hash, 'hex'));
+}
+async function savePassword(userId, password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  q.setPassword.run(await hashPassword(password, salt), salt, userId);
+  q.deleteUserResets.run(userId); // a new password cancels any reset links still open
+}
 
 function parseCookies(header = '') {
   const out = {};
@@ -130,6 +147,7 @@ function adminRow(r) {
     joinedAt: r.created_at,
     lastSeenAt: r.last_seen_at || null,
     profileDone: Boolean(r.username),
+    resetRequestedAt: r.reset_requested_at || null,
     posts: r.posts, comments: r.comments, messages: r.messages, friends: r.friends
   };
 }
@@ -386,8 +404,7 @@ app.post('/api/signup', async (req, res) => {
   const errors = {};
   if (!name || name.length > 50) errors.name = 'Enter your name (up to 50 characters).';
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Enter a valid email.';
-  if (password.length < 8) errors.password = 'Use at least 8 characters.';
-  else if (password.length > 200) errors.password = 'That password is too long.';
+  if (passwordProblem(password)) errors.password = passwordProblem(password);
   const age = ageOn(dob);
   if (Number.isNaN(age)) errors.dob = 'Enter your date of birth.';
   else if (age < config.ageMin || age > config.ageMax) {
@@ -418,9 +435,7 @@ app.post('/api/login', async (req, res) => {
   const email = String(req.body?.email ?? '').trim().toLowerCase();
   const password = String(req.body?.password ?? '');
   const user = q.userByEmail.get(email);
-  // Hash even when the user doesn't exist, so timing doesn't reveal which emails have accounts.
-  const hash = await hashPassword(password, user ? user.salt : 'no-such-user');
-  if (!user || !crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(user.password_hash, 'hex'))) {
+  if (!(await passwordMatches(user, password))) {
     return res.status(401).json({ error: 'That email and password don’t match.' });
   }
   startSession(res, user.id);
@@ -432,6 +447,121 @@ app.post('/api/logout', (req, res) => {
   if (token) q.deleteSession.run(hashToken(token));
   res.clearCookie('sid', { path: '/' });
   res.json({ ok: true });
+});
+
+// ---------- passwords: change, forgot, reset ----------
+// Log a member out on every device, or every device but this browser. Their open app tabs are cut off
+// too, and drop to the login page when they try to reconnect.
+async function signOutEverywhere(userId, keepToken) {
+  if (keepToken) q.deleteOtherSessions.run(userId, hashToken(keepToken));
+  else q.deleteUserSessions.run(userId);
+  for (const s of await io.in(`user:${userId}`).fetchSockets()) {
+    if (!keepToken || parseCookies(s.handshake.headers.cookie).sid !== keepToken) s.disconnect(true);
+  }
+}
+
+const RESET_EMAIL_MS = 60 * 60_000; // a link sent by email works for an hour
+const RESET_ADMIN_MS = 24 * 3600_000; // a link an admin passes on by hand works for a day
+// Links always use the site's real address, never the address a request claims to be for, so nobody
+// can get a reset email pointing at their own site. Only on this computer do they point here instead.
+function linkBase(req) {
+  const host = req.get('host') || '';
+  return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host) ? `${req.protocol}://${host}` : SITE_URL;
+}
+function makeResetLink(req, userId, madeBy) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  const now = Date.now();
+  q.insertReset.run(hashToken(token), userId, now, now + (madeBy === 'admin' ? RESET_ADMIN_MS : RESET_EMAIL_MS), madeBy);
+  return `${linkBase(req)}/reset?token=${token}`;
+}
+const validReset = (token) => (token && token.length <= 100 ? q.resetByToken.get(hashToken(token), Date.now()) : null);
+
+function resetEmail(user, link) {
+  const first = user.name.split(' ')[0];
+  const subject = `Reset your ${config.appName} password`;
+  const text = `Hi ${first},\n\nSomeone asked to reset the password for your ${config.appName} account. If it was you, set a new one here:\n\n${link}\n\nThe link works once, for the next hour. If you didn't ask for this, ignore this email and your password stays the same.\n\n${config.appName}\n`;
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#141210;max-width:480px">
+  <p>Hi ${escapeHtml(first)},</p>
+  <p>Someone asked to reset the password for your ${escapeHtml(config.appName)} account. If it was you, set a new one here:</p>
+  <p style="margin:28px 0"><a href="${escapeHtml(link)}" style="background:#141210;color:#e9e5dc;padding:12px 20px;border-radius:4px;text-decoration:none;font-weight:bold">Set a new password</a></p>
+  <p style="color:#555;font-size:14px">The link works once, for the next hour. If you didn't ask for this, ignore this email and your password stays the same.</p>
+  <p style="color:#555;font-size:14px">${escapeHtml(config.appName)}</p>
+</div>`;
+  return { to: user.email, subject, text, html };
+}
+
+// Change password while logged in: needs the current one. Other devices are logged out.
+const changePasswordLimit = limiter(6, 10 * 60_000);
+app.post('/api/password', async (req, res) => {
+  if (!req.user) return res.status(401).json({ error: 'Log in first.' });
+  if (!changePasswordLimit(req.user.id)) return res.status(429).json({ error: 'Too many tries. Wait a few minutes and try again.' });
+  const current = String(req.body?.current ?? '');
+  const password = String(req.body?.password ?? '');
+  if (!(await passwordMatches(req.user, current))) {
+    return res.status(400).json({ errors: { current: 'That’s not your current password.' } });
+  }
+  const problem = passwordProblem(password) || (password === current ? 'That’s the password you have now. Pick a new one.' : null);
+  if (problem) return res.status(400).json({ errors: { password: problem } });
+  await savePassword(req.user.id, password);
+  await signOutEverywhere(req.user.id, parseCookies(req.headers.cookie).sid);
+  res.json({ ok: true });
+});
+
+// Forgot password: email a one-time link, or, until email is set up, ask the admins to send one.
+// The answer is the same whether or not the email has an account, so it can't be used to look people up.
+const forgotLimit = limiter(3, 60 * 60_000);
+app.post('/api/password/forgot', (req, res) => {
+  if (!authLimit(clientIp(req))) return res.status(429).json({ error: 'Too many attempts. Try again in a minute.' });
+  const email = String(req.body?.email ?? '').trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ errors: { email: 'Enter a valid email.' } });
+  }
+  res.json({ ok: true, emailed: mailEnabled });
+
+  const user = q.userByEmail.get(email);
+  if (!user || !forgotLimit(email)) return;
+  if (mailEnabled) {
+    sendMail(resetEmail(user, makeResetLink(req, user.id, 'email')));
+    return;
+  }
+  q.markResetRequested.run(Date.now(), user.id);
+  const who = user.username ? `@${user.username}` : user.name.split(' ')[0];
+  notifyAdmins('admin:member', adminRow(q.adminMember.get(user.id)), {
+    title: 'Password reset request',
+    body: `${who} can’t log in and asked for a reset link. Open the dashboard to send one.`,
+    url: '/admin',
+    tag: `reset-${user.id}`
+  });
+});
+
+// The page a reset link opens.
+app.get('/reset', (req, res) => {
+  const reset = validReset(String(req.query.token ?? ''));
+  const user = reset && q.userById.get(reset.user_id);
+  res.setHeader('Referrer-Policy', 'no-referrer'); // the link's secret never leaves in a Referer header
+  res.setHeader('X-Robots-Tag', 'noindex');
+  res.type('html').send(render('reset.html')
+    .replace('{{STATE}}', user ? 'valid' : 'expired')
+    .replace('{{WHO}}', () => (user ? escapeHtml(user.username ? `@${user.username}` : user.name.split(' ')[0]) : ''))
+    .replace('{{EMAIL}}', () => (user ? escapeHtml(user.email) : '')));
+});
+
+// Set a new password from a reset link. The link stops working, every device is logged out,
+// and this browser is logged in.
+app.post('/api/password/reset', async (req, res) => {
+  if (!authLimit(clientIp(req))) return res.status(429).json({ error: 'Too many attempts. Try again in a minute.' });
+  const password = String(req.body?.password ?? '');
+  const reset = validReset(String(req.body?.token ?? ''));
+  if (!reset) return res.status(410).json({ expired: true, error: 'This link has expired or was already used.' });
+  const problem = passwordProblem(password);
+  if (problem) return res.status(400).json({ errors: { password: problem } });
+  q.deleteUserResets.run(reset.user_id); // one use only, and any other links for this account stop working too
+  await savePassword(reset.user_id, password);
+  await signOutEverywhere(reset.user_id);
+  startSession(res, reset.user_id);
+  const user = q.userById.get(reset.user_id);
+  res.json({ ok: true, next: user.username ? '/home' : '/setup' });
+  notifyAdmins('admin:member', adminRow(q.adminMember.get(user.id))); // clears "asked for a reset" on the dashboard
 });
 
 // ---------- profile API ----------
@@ -522,6 +652,15 @@ app.get('/api/admin/overview', requireAdmin, (req, res) => {
     levels: config.levels,
     now: Date.now()
   });
+});
+
+// A one-time link that lets a member set a new password, for an admin to send them by hand.
+// Admins can't make one for another admin's account.
+app.post('/api/admin/reset-link', requireAdmin, (req, res) => {
+  const user = q.userById.get(String(req.body?.userId ?? ''));
+  if (!user) return res.status(404).json({ error: 'That account no longer exists.' });
+  if (isAdmin(user) && user.id !== req.user.id) return res.status(403).json({ error: 'Other admins reset their own passwords.' });
+  res.json({ link: makeResetLink(req, user.id, 'admin'), hours: RESET_ADMIN_MS / 3600_000 });
 });
 
 // Spreadsheet of every account (opens in Excel, Numbers or Google Sheets).
@@ -1010,7 +1149,10 @@ io.on('connection', (socket) => {
   });
 });
 
-q.purgeSessions.run(Date.now());
+// Clear out expired logins and reset links now, then every few hours.
+const purgeExpired = () => { q.purgeSessions.run(Date.now()); q.purgeResets.run(Date.now()); };
+purgeExpired();
+setInterval(purgeExpired, 6 * 3600_000).unref();
 adminAccountIds(); // remember which account each name in ADMINS belongs to, before anyone renames
 server.listen(config.port, () => {
   console.log(`\n  ${config.appName} is running`);

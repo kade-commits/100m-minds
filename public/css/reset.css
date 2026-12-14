@@ -1,0 +1,43 @@
+/* Set a new password: one card over the landing's night city. */
+.reset-page { --cream: #e9e5dc; --cream-ink: #141210; min-height: 100vh; min-height: 100svh; background: #0b0b0b; }
+
+.reset-sky {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(60% 50% at 50% 45%, rgba(8, 8, 8, 0.55), rgba(8, 8, 8, 0.25) 70%, transparent),
+    linear-gradient(180deg, rgba(8, 8, 8, 0.35), rgba(8, 8, 8, 0.7)),
+    #0b0b0b url('/brand/city-sky.webp') center bottom / cover no-repeat;
+}
+
+.reset-top { position: relative; z-index: 1; padding: 16px clamp(16px, 3vw, 28px); }
+.reset-top .brand-mark { width: 30px; height: 30px; }
+
+.reset-main {
+  position: relative; z-index: 1;
+  display: grid; place-items: center;
+  min-height: calc(100svh - 62px); padding: 12px 12px 10vh;
+}
+
+.reset-card {
+  width: min(440px, 100%); padding: 28px; border-radius: 14px; color: var(--text);
+  background: rgba(17, 17, 19, 0.94); border: 1px solid var(--line-2);
+  box-shadow: 0 40px 100px -30px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  animation: card-in 0.5s var(--ease-out);
+}
+@keyframes card-in { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+.reset-pane h1 { margin: 0; font: 700 19px/1.2 var(--font-display); letter-spacing: 0.03em; text-transform: uppercase; }
+.reset-pane > p { margin: 8px 0 22px; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.reset-pane > p strong { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.reset-pane form { display: grid; gap: 14px; }
+.reset-pane .btn-primary { margin-top: 6px; }
+.reset-alt { margin: 18px 0 0 !important; text-align: center; font-size: 13.5px; }
+.reset-alt a { color: var(--text-2); text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, 0.3); }
+.reset-alt a:hover { color: var(--text); }
+
+@media (max-width: 640px) {
+  .reset-card { padding: 22px 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reset-card { animation: none; }
+}

@@ -120,6 +120,29 @@
 .m-activity { white-space: nowrap; color: var(--text-2); font: 500 12px var(--font-mono); }
 .m-activity span { color: var(--text-3); }
 .members-empty { padding: 30px 0 10px; text-align: center; color: var(--text-3); }
+.chip-reset {
+  display: inline-block; margin-left: 4px; padding: 2px 6px; border-radius: 4px;
+  background: var(--accent-soft); color: var(--accent);
+  font: 500 9.5px/1.3 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase;
+}
+.c-actions { text-align: right; }
+.btn-xs { --h: 30px; padding: 0 10px; font-size: 10.5px !important; letter-spacing: 0.1em; }
+
+/* ---------- reset link dialog ---------- */
+.reset-dialog {
+  width: min(480px, 92vw); padding: 22px; border-radius: 12px; color: var(--text);
+  background: var(--s2); border: 1px solid var(--line-2); box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.95);
+}
+.reset-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+.reset-dialog h2 { margin: 0 0 8px; font: 700 15px/1.3 var(--font-display); letter-spacing: 0.04em; text-transform: uppercase; overflow-wrap: anywhere; }
+.reset-dialog p { margin: 0 0 16px; color: var(--text-2); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.reset-dialog .input { height: 42px; font-size: 12.5px; letter-spacing: 0; text-transform: none; } /* links are case-sensitive */
+.reset-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.reset-actions .btn { --h: 40px; padding: 0 16px; }
+@media (max-width: 480px) {
+  .reset-actions .btn { flex: 1 1 0; }
+  .reset-actions .btn-primary { flex-basis: 100%; order: -1; }
+}
 
 .admin-foot { margin: 22px 0 0; color: var(--text-3); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; }
 
@@ -151,6 +174,7 @@
   .members-table td * { white-space: normal; }
   .members-table td.c-who { grid-column: 1 / -1; }
   .members-table td.c-email { grid-column: 1 / -1; }
+  .members-table td.c-actions { grid-column: 1 / -1; text-align: left; }
   .members-table td[data-label]::before {
     content: attr(data-label); display: block; margin-bottom: 2px;
     color: var(--text-3); font: 500 9.5px/1.2 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase;

@@ -83,6 +83,7 @@
               <th scope="col">Joined</th>
               <th scope="col">Last active</th>
               <th scope="col" title="Forum posts · comments · chat messages · friends">Activity</th>
+              <th scope="col">Password</th>
             </tr>
           </thead>
           <tbody id="members-body"></tbody>
@@ -93,6 +94,19 @@
 
     <p class="admin-foot mono">Only admins can see this page. Times are shown in your own time zone.</p>
   </main>
+
+  <!-- A one-time link for a member to set a new password -->
+  <dialog class="reset-dialog" id="reset-dialog" aria-labelledby="reset-title">
+    <h2 id="reset-title">Reset link</h2>
+    <p id="reset-text"></p>
+    <label class="sr-only" for="reset-link">Reset link</label>
+    <input class="input mono" id="reset-link" readonly>
+    <div class="reset-actions">
+      <button class="btn btn-ghost" type="button" id="reset-done">Done</button>
+      <a class="btn btn-ghost" id="reset-email" href="#">Email it</a>
+      <button class="btn btn-primary" type="button" id="reset-copy">Copy link</button>
+    </div>
+  </dialog>
 
   <div class="toast" id="toast" role="status" hidden></div>
 

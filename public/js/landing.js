@@ -23,11 +23,13 @@
 
   // ---------- sign-up / log-in dialog ----------
   const dialog = $('#join-dialog');
-  const panes = { signup: $('#pane-signup'), login: $('#pane-login') };
+  const panes = { signup: $('#pane-signup'), login: $('#pane-login'), forgot: $('#pane-forgot'), sent: $('#pane-sent') };
 
   function showPane(name) {
+    // Carry a typed email from "Log in" over to "Forgot password"
+    if (name === 'forgot' && !$('#fp-email').value) $('#fp-email').value = $('#li-email').value.trim();
     for (const [key, el] of Object.entries(panes)) el.hidden = key !== name;
-    panes[name].querySelector('input')?.focus();
+    panes[name].querySelector('input, .btn')?.focus();
   }
   function openDialog(name) {
     if (!dialog.open) dialog.showModal();
@@ -182,6 +184,35 @@
     $('#li-error').textContent = data.error || 'Something went wrong. Try again.';
   });
 
+  // ---------- forgot password ----------
+  const forgotForm = $('#forgot-form');
+  $('#fp-email').addEventListener('input', () => setError('fp-email', ''));
+  forgotForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearErrors(forgotForm);
+    const email = $('#fp-email').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError('fp-email', 'Enter the email you joined with.');
+      $('#fp-email').focus();
+      return;
+    }
+    const btn = $('#fp-submit');
+    busy(btn, true, 'Sending…');
+    const { ok, data } = await post('/api/password/forgot', { email });
+    busy(btn, false, 'Get a reset link');
+    if (!ok) {
+      if (data.errors?.email) setError('fp-email', data.errors.email);
+      else $('#fp-error').textContent = data.error || 'Something went wrong. Try again.';
+      return;
+    }
+    // Same answer whether or not the email has an account, so nobody can use this to look people up.
+    $('#sent-title').textContent = data.emailed ? 'Check your email' : 'Request sent';
+    $('#sent-text').textContent = data.emailed
+      ? `If ${email} has an account, a link to set a new password is on its way. It works for an hour. Check your spam folder if you can’t see it.`
+      : `If ${email} has an account, we’ve let the team know. An admin will email you a link to set a new password.`;
+    showPane('sent');
+  });
+
   // ---------- bottom status pill ----------
   // "First 100 members go free · 2 / 100", with a thin bar that fills as people join
   function loadStats() {
@@ -204,5 +235,6 @@
     const params = new URLSearchParams(location.search);
     if (!user && params.has('login')) openDialog('login');
     else if (!user && params.has('join')) openDialog('signup'); // "Join the club" on the About page
+    else if (!user && params.has('forgot')) openDialog('forgot'); // "Get a new link" on an expired reset page
   }).catch(() => setSignedIn(null));
 })();

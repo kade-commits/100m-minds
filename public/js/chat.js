@@ -1011,7 +1011,12 @@
     if (err?.message === 'unauthorized') location.href = '/?login=1';
     else els.conn.hidden = false;
   });
-  socket.on('disconnect', () => { els.conn.hidden = false; });
+  socket.on('disconnect', (reason) => {
+    els.conn.hidden = false;
+    // The server closed this connection, e.g. after a password change logged this device out.
+    // Try once more: if the login is gone, connect_error sends this tab to the login page.
+    if (reason === 'io server disconnect') socket.connect();
+  });
   socket.on('connect', () => { els.conn.hidden = true; });
 
   socket.on('init', (data) => {
@@ -1850,6 +1855,95 @@
     const i = items.indexOf(document.activeElement);
     if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
     if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+  });
+
+  // ---------------------------------------------------------------- change password
+  const passwordDialog = $('#password-dialog');
+  const passwordForm = $('#password-form');
+  const pwFields = { current: $('#pw-current'), password: $('#pw-new') };
+  const pwErrors = { current: $('#pw-current-err'), password: $('#pw-new-err') };
+  function setPwError(key, msg) {
+    pwErrors[key].textContent = msg || '';
+    pwFields[key].setAttribute('aria-invalid', msg ? 'true' : 'false');
+  }
+  function resetPasswordForm() {
+    passwordForm.reset();
+    for (const key of Object.keys(pwFields)) {
+      setPwError(key, '');
+      pwFields[key].type = 'password';
+    }
+    for (const btn of passwordForm.querySelectorAll('[data-toggle-password]')) {
+      btn.setAttribute('aria-label', 'Show password');
+      btn.style.color = '';
+    }
+    $('#pw-error').textContent = '';
+  }
+  $('#open-password').addEventListener('click', () => {
+    closeFloating();
+    resetPasswordForm();
+    $('#pw-username').value = state.me?.email || ''; // lets password managers update the right login
+    passwordDialog.showModal();
+    pwFields.current.focus();
+  });
+  $('#password-close').addEventListener('click', () => passwordDialog.close());
+  $('#pw-cancel').addEventListener('click', () => passwordDialog.close());
+  passwordDialog.addEventListener('click', (e) => { if (e.target === passwordDialog) passwordDialog.close(); });
+  for (const key of Object.keys(pwFields)) pwFields[key].addEventListener('input', () => setPwError(key, ''));
+  for (const btn of passwordForm.querySelectorAll('[data-toggle-password]')) {
+    btn.addEventListener('click', () => {
+      const input = document.getElementById(btn.dataset.togglePassword);
+      const showing = input.type === 'text';
+      input.type = showing ? 'password' : 'text';
+      btn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+      btn.style.color = showing ? '' : 'var(--accent)';
+    });
+  }
+
+  async function postJson(url, body) {
+    try {
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      return { ok: res.ok, data: await res.json().catch(() => ({})) };
+    } catch {
+      return { ok: false, data: { error: 'Can’t reach the server. Check your connection and try again.' } };
+    }
+  }
+
+  passwordForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('#pw-error').textContent = '';
+    const current = pwFields.current.value;
+    const password = pwFields.password.value;
+    if (!current) { setPwError('current', 'Enter your current password.'); pwFields.current.focus(); return; }
+    if (password.length < 8) { setPwError('password', 'Use at least 8 characters.'); pwFields.password.focus(); return; }
+    const btn = $('#pw-submit');
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+    const { ok, data } = await postJson('/api/password', { current, password });
+    btn.disabled = false;
+    btn.textContent = 'Change password';
+    if (ok) {
+      passwordDialog.close();
+      resetPasswordForm();
+      toast('Password changed. You’ve been logged out on your other devices.');
+      return;
+    }
+    const errs = data.errors || {};
+    for (const key of Object.keys(pwFields)) if (errs[key]) setPwError(key, errs[key]);
+    if (errs.current) pwFields.current.focus();
+    else if (errs.password) pwFields.password.focus();
+    else $('#pw-error').textContent = data.error || 'Something went wrong. Try again.';
+  });
+
+  // Forgot the current one: get a reset link sent to the account's email.
+  $('#pw-forgot').addEventListener('click', async () => {
+    const email = state.me?.email;
+    if (!email) return;
+    const { ok, data } = await postJson('/api/password/forgot', { email });
+    if (!ok) { $('#pw-error').textContent = data.error || 'Something went wrong. Try again.'; return; }
+    passwordDialog.close();
+    toast(data.emailed
+      ? `We’ve emailed a reset link to ${email}. It works for an hour.`
+      : 'We’ve let an admin know. They’ll email you a link to set a new password.');
   });
 
   $('#logout').addEventListener('click', async () => {

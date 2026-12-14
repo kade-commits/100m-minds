@@ -79,6 +79,10 @@
               Friends
               <b class="dd-count" id="dd-friends-count" hidden></b>
             </button>
+            <button role="menuitem" class="dd-item" id="open-password">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+              Change password
+            </button>
             <a role="menuitem" href="/admin" class="dd-item" id="admin-link" hidden>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
               Admin dashboard
@@ -513,6 +517,48 @@
     </div>
     <ul class="friends-list" id="friends-list"></ul>
     <p class="friends-empty" id="friends-empty" hidden></p>
+  </dialog>
+
+  <!-- Change password -->
+  <dialog class="quote-dialog password-dialog" id="password-dialog" aria-labelledby="password-title">
+    <form id="password-form" novalidate>
+      <div class="dm-picker-head">
+        <h2 id="password-title">Change password</h2>
+        <button class="icon-btn small" type="button" id="password-close" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <input type="text" name="username" id="pw-username" autocomplete="username" hidden>
+      <div class="field">
+        <div class="label-row">
+          <label for="pw-current">Current password</label>
+          <button type="button" class="text-link" id="pw-forgot">Forgot it?</button>
+        </div>
+        <div class="input-wrap">
+          <input class="input" id="pw-current" type="password" autocomplete="current-password" required aria-describedby="pw-current-err">
+          <button class="input-btn" type="button" data-toggle-password="pw-current" aria-label="Show password">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <span class="error" id="pw-current-err"></span>
+      </div>
+      <div class="field">
+        <label for="pw-new">New password</label>
+        <div class="input-wrap">
+          <input class="input" id="pw-new" type="password" autocomplete="new-password" minlength="8" maxlength="200" required aria-describedby="pw-new-hint pw-new-err">
+          <button class="input-btn" type="button" data-toggle-password="pw-new" aria-label="Show password">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <span class="hint" id="pw-new-hint">At least 8 characters. You’ll stay logged in here and be logged out everywhere else.</span>
+        <span class="error" id="pw-new-err"></span>
+      </div>
+      <p class="form-error" id="pw-error" role="alert"></p>
+      <div class="confirm-actions">
+        <button class="btn btn-ghost" type="button" id="pw-cancel">Cancel</button>
+        <button class="btn btn-primary" type="submit" id="pw-submit">Change password</button>
+      </div>
+    </form>
   </dialog>
 
   <!-- Confirm dialog -->
